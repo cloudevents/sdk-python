@@ -39,17 +39,18 @@ class CloudEvent:
     - Data: the optional event payload. The payload is not an attribute and is
       kept separate from the attribute mapping.
 
-    This class only defines the read-only contract shared by every concrete
-    implementation (for example `cloudevents.v1.http.CloudEvent` or the
-    Pydantic variants). It is abstract and cannot be instantiated directly;
-    use a concrete subclass or its `create` factory instead.
+    This class defines the read-only contract shared by concrete
+    implementations such as `cloudevents.v1.http.CloudEvent` and the Pydantic
+    variants. The base class can be instantiated directly. Its attribute and
+    payload access methods raise `NotImplementedError`. Use a concrete subclass
+    or its `create` factory to construct an event.
 
     Attributes can be read through a read-only, mapping-like interface
-    (`__getitem__`, `get`, `__iter__`, `__len__` and `__contains__`). That
-    interface exposes the attributes only: the event `data` is never part of
-    it and must be read through the `.data` accessor (or `get_data`). This is
-    why `event["data"]` raises a `KeyError` and `event.get("data")` returns the
-    default instead of the payload.
+    (`__getitem__`, `get`, `__iter__`, `__len__` and `__contains__`). Use
+    `get_data()` (or `.data` on an HTTP event) to read the payload. If an HTTP
+    event includes a separate attribute named `data`, both `event["data"]`
+    and `event.get("data")` return that attribute's value. If the attribute
+    is absent, indexing raises `KeyError` and `get` returns its default.
 
     Example:
         >>> from cloudevents.v1.http import CloudEvent
@@ -64,7 +65,7 @@ class CloudEvent:
         'com.example.sampletype1'
         >>> event.data
         {'message': 'Hello World!'}
-        >>> "data" in event  # `data` is the payload, not an attribute
+        >>> "data" in event  # This event has no attribute named "data".
         False
 
     Implementations might handle fields and have other APIs exposed but are
@@ -138,11 +139,9 @@ class CloudEvent:
         """
         Returns a value of an attribute of the event denoted by the given `key`.
 
-        This mapping-style accessor exposes the event's context attributes
-        only. The event `data` (its payload) is not an attribute and is
-        deliberately not reachable this way; it must be read through the
-        `.data` accessor (or `get_data`). Requesting `event["data"]` therefore
-        raises a `KeyError` rather than returning the payload.
+        Use `get_data()` to read the event payload. If an attribute named
+        `data` is present, this method returns that attribute for the key
+        `"data"`.
 
         :param key: The name of the event attribute to retrieve the value for.
         :returns: The event attribute value.
@@ -156,10 +155,9 @@ class CloudEvent:
         """
         Retrieves an event attribute value for the given `key`.
 
-        Like `__getitem__`, this operates over the event's context attributes
-        only and never over the event `data`; `event.get("data")` returns the
-        `default` rather than the payload, which must be read through the
-        `.data` accessor (or `get_data`).
+        Use `get_data()` to read the event payload. If an attribute named
+        `data` is present, this method returns that attribute for the key
+        `"data"`.
 
         Returns the `default` value if the attribute for the given key does not exist.
 
