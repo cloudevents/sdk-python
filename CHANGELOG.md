@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated project maintainers list. ([#293])
 - Updated PyPI release workflow to skip publishing when a version tag already exists. ([#321])
 - Clarified `HTTPMessage` mutability in documentation. ([#328])
-- Updated dev dependencies and pre-commit hook versions.
+- Updated CI GitHub Actions to latest SHA-pinned versions and migrated pinned Ubuntu runners to `ubuntu-26.04`. ([#329])
+- Updated dev dependencies and pre-commit hook versions. ([#330])
 
 ### Fixed
 
@@ -398,3 +399,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#309]: https://github.com/cloudevents/sdk-python/pull/309
 [#321]: https://github.com/cloudevents/sdk-python/pull/321
 [#328]: https://github.com/cloudevents/sdk-python/pull/328
+[#329]: https://github.com/cloudevents/sdk-python/pull/329
+[#330]: https://github.com/cloudevents/sdk-python/pull/330
