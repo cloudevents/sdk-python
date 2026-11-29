@@ -80,8 +80,8 @@ class HTTPMessage:
     Represents an HTTP message (request or response) containing CloudEvent data.
 
     This dataclass encapsulates HTTP headers and body for transmitting CloudEvents
-    over HTTP. It is immutable to prevent accidental modifications and works with
-    any HTTP framework or library.
+    over HTTP. Its fields cannot be reassigned, but the headers dictionary can
+    still be modified in place. It works with any HTTP framework or library.
 
     Attributes:
         headers: HTTP headers as a dictionary with string keys and values
