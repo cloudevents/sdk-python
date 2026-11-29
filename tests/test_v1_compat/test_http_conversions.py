@@ -18,6 +18,7 @@ import json
 
 import pytest
 
+import cloudevents.v1.exceptions as cloud_exceptions
 from cloudevents.v1.conversion import to_dict, to_json
 from cloudevents.v1.http import CloudEvent, from_dict, from_json
 from cloudevents.v1.sdk.event.attribute import SpecVersion
@@ -154,6 +155,20 @@ def test_json_null_attribute_equivalent_to_omitted(specversion):
     parsed_null_data = from_json(raw_with_null_data)
     assert parsed_null_data.data is None
     assert "extnone" not in parsed_null_data
+
+
+@pytest.mark.parametrize("specversion", ["0.3", "1.0"])
+@pytest.mark.parametrize("required_field", ["id", "source", "type", "specversion"])
+def test_json_null_required_attribute_raises(specversion, required_field):
+    attrs = {
+        "specversion": specversion,
+        "id": "1234",
+        "source": "https://example.com/event-producer",
+        "type": "com.example.string",
+        required_field: None,
+    }
+    with pytest.raises(cloud_exceptions.MissingRequiredFields):
+        from_json(json.dumps(attrs))
 
 
 def test_from_dict():

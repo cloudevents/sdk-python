@@ -228,7 +228,8 @@ class BaseEvent(EventGetterSetter):
     ) -> None:
         raw_ce = json.loads(b)
 
-        missing_fields = self._ce_required_fields - raw_ce.keys()
+        non_null_keys = {k for k, v in raw_ce.items() if v is not None}
+        missing_fields = self._ce_required_fields - non_null_keys
         if len(missing_fields) > 0:
             raise cloud_exceptions.MissingRequiredFields(
                 f"Missing required attributes: {missing_fields}"
