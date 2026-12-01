@@ -13,20 +13,25 @@
 #    under the License.
 
 from datetime import datetime, timezone
+from json import loads
 from typing import Any
 
 import pytest
 
 from cloudevents.core.bindings.http import (
     HTTPMessage,
+    from_batch,
     from_binary,
     from_binary_event,
+    from_events_batch,
     from_http,
     from_http_event,
     from_structured,
     from_structured_event,
+    to_batch,
     to_binary,
     to_binary_event,
+    to_events_batch,
     to_structured,
     to_structured_event,
 )
@@ -1139,3 +1144,55 @@ def test_convenience_with_explicit_format_override() -> None:
 
     assert recovered.get_type() == event.get_type()
     assert recovered.get_data() == event.get_data()
+
+
+def test_to_batch() -> None:
+    events = [create_event({"id": "1"}), create_event({"id": "2"}, data={"k": "v"})]
+
+    message = to_batch(events, JSONFormat())
+
+    assert message.headers == {"content-type": "application/cloudevents-batch+json"}
+    assert [e["id"] for e in loads(message.body)] == ["1", "2"]
+
+
+@pytest.mark.parametrize("event_factory", [CloudEvent, None])
+def test_from_batch_round_trip(event_factory: Any) -> None:
+    events = [create_event({"id": "1"}), create_event({"id": "2"}, data={"k": "v"})]
+
+    result = from_batch(to_batch(events, JSONFormat()), JSONFormat(), event_factory)
+
+    assert [e.get_id() for e in result] == ["1", "2"]
+    assert result[1].get_data() == {"k": "v"}
+
+
+def test_from_batch_empty() -> None:
+    message = HTTPMessage(
+        headers={"content-type": "application/cloudevents-batch+json"}, body=b"[]"
+    )
+
+    assert from_batch(message, JSONFormat()) == []
+
+
+def test_events_batch_round_trip() -> None:
+    events = [create_event({"id": "1"}), create_event({"id": "2"}, data={"k": "v"})]
+
+    message = to_events_batch(events)
+    result = from_events_batch(message)
+
+    assert message.headers == {"content-type": "application/cloudevents-batch+json"}
+    assert [e.get_id() for e in result] == ["1", "2"]
+    assert result[1].get_data() == {"k": "v"}
+
+
+@pytest.mark.parametrize(
+    "content_type",
+    [
+        "application/cloudevents-batch+json",
+        "Application/CloudEvents-Batch+JSON; charset=utf-8",
+    ],
+)
+def test_from_http_rejects_batch(content_type: str) -> None:
+    message = HTTPMessage(headers={"Content-Type": content_type}, body=b"[]")
+
+    with pytest.raises(ValueError, match="use from_batch"):
+        from_http(message, JSONFormat())
