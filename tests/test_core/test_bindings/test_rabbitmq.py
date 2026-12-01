@@ -246,7 +246,7 @@ def test_to_binary_boolean_extension_converted_to_string() -> None:
     event = create_event(extra_attrs={"boolext": True})
     message = to_binary(event, JSONFormat())
 
-    assert message.headers["ce-boolext"] == "True"
+    assert message.headers["ce-boolext"] == "true"
     assert isinstance(message.headers["ce-boolext"], str)
 
 
@@ -789,3 +789,16 @@ def test_empty_headers_structured_mode() -> None:
     event = from_structured(message, JSONFormat(), CloudEvent)
 
     assert event.get_type() == "test"
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [(True, "true"), (False, "false"), (b"", "AQI="), (7, "7")],
+)
+def test_to_binary_writes_canonical_attribute_strings(
+    value: Any, expected: str
+) -> None:
+    """Boolean and Binary extension values use the CloudEvents string forms"""
+    message = to_binary(create_event({"ext": value}), JSONFormat())
+
+    assert message.headers["ce-ext"] == expected

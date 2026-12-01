@@ -13,7 +13,6 @@
 #    under the License.
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Final
 from urllib.parse import quote, unquote
 
@@ -24,6 +23,7 @@ from cloudevents.core.bindings.common import (
     CONTENT_TYPE_HEADER,
     DATACONTENTTYPE_ATTR,
     TIME_ATTR,
+    attribute_to_string,
     get_event_factory_for_version,
 )
 from cloudevents.core.formats.base import Format
@@ -41,18 +41,13 @@ def _encode_header_value(value: Any) -> str:
     """
     Encode a CloudEvent attribute value for use in an HTTP header.
 
-    Handles datetime objects (ISO 8601 with 'Z' suffix for UTC) and applies
-    percent-encoding per the CloudEvents HTTP binding spec (section 3.1.3.2).
+    Uses the canonical string form of the value (see ``attribute_to_string``) and
+    applies percent-encoding per the CloudEvents HTTP binding spec (section 3.1.3.2).
 
     :param value: The attribute value to encode
     :return: Percent-encoded string suitable for HTTP headers
     """
-    if isinstance(value, datetime):
-        str_value = value.isoformat()
-        if str_value.endswith("+00:00"):
-            str_value = str_value[:-6] + "Z"
-        return quote(str_value, safe=_CE_SAFE_CHARS)
-    return quote(str(value), safe=_CE_SAFE_CHARS)
+    return quote(attribute_to_string(value), safe=_CE_SAFE_CHARS)
 
 
 def _decode_header_value(attr_name: str, value: str) -> Any:

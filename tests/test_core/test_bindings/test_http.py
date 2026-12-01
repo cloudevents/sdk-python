@@ -1139,3 +1139,16 @@ def test_convenience_with_explicit_format_override() -> None:
 
     assert recovered.get_type() == event.get_type()
     assert recovered.get_data() == event.get_data()
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [(True, "true"), (False, "false"), (b"", "AQI="), (7, "7")],
+)
+def test_to_binary_writes_canonical_attribute_strings(
+    value: Any, expected: str
+) -> None:
+    """Boolean and Binary extension values use the CloudEvents string forms"""
+    message = to_binary(create_event({"ext": value}), JSONFormat())
+
+    assert message.headers["ce-ext"] == expected
