@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed binary content mode writing Boolean attribute values as `True`/`False` and
+  Binary values as Python reprs in the HTTP, Kafka and RabbitMQ bindings; they are now
+  written as `true`/`false` and Base64. ([#336])
+
 ## [2.2.0]
 
 ### Changed
@@ -368,3 +374,4 @@ CloudEvents v2 is a rewrite with ongoing development ([#271])
 [#279]: https://github.com/cloudevents/sdk-python/pull/279
 [#284]: https://github.com/cloudevents/sdk-python/pull/284
 [#291]: https://github.com/cloudevents/sdk-python/pull/291
+[#336]: https://github.com/cloudevents/sdk-python/pull/336
