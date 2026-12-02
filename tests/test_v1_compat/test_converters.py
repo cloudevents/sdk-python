@@ -15,7 +15,7 @@
 import pytest
 
 from cloudevents.v1.sdk import exceptions
-from cloudevents.v1.sdk.converters import base, binary
+from cloudevents.v1.sdk.converters import base, binary, structured
 
 
 def test_binary_converter_raise_unsupported():
@@ -40,3 +40,20 @@ def test_base_converters_raise_exceptions():
     with pytest.raises(Exception):
         cnvtr = base.Converter()
         cnvtr.read(None, None, None, None)  # type: ignore[arg-type] # intentionally wrong type # noqa: E501
+
+
+def test_converters_case_insensitive_headers_and_content_type():
+    mixed_headers = {
+        "Ce-Specversion": "1.0",
+        "Ce-Source": "/source",
+        "Ce-Type": "com.example.test",
+        "Ce-Id": "id-123",
+    }
+    assert binary.BinaryHTTPCloudEventConverter().can_read(headers=mixed_headers)
+    assert not structured.JSONHTTPCloudEventConverter().can_read(
+        content_type="application/json", headers=mixed_headers
+    )
+    assert structured.JSONHTTPCloudEventConverter().can_read(
+        content_type="APPLICATION/CLOUDEVENTS+JSON; charset=utf-8",
+        headers=mixed_headers,
+    )
