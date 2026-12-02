@@ -57,19 +57,17 @@ def _encode_header_value(value: Any) -> str:
 
 def _unescape_header_value(value: str) -> str:
     """
-    Undo HTTP quoting of a header value, as required before percent-decoding
-    (HTTP binding section 3.1.3.2).
+    Undo HTTP quoting of a header value, as required before percent-decoding.
 
     Surrounding whitespace is trimmed and double quotes that group text are
     removed, honouring backslash escapes inside them.
+
+    See https://github.com/cloudevents/spec/blob/main/cloudevents/bindings/http-protocol-binding.md#3132-http-header-values
 
     :param value: The raw header value
     :return: The header value without HTTP quoting
     """
     value = value.strip(" \t")
-    if '"' not in value:
-        return value
-
     unescaped = []
     in_quotes = False
     chars = iter(value)
