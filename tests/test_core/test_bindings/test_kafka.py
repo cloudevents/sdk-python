@@ -501,6 +501,7 @@ def test_from_kafka_detects_binary_mode() -> None:
     """Test from_kafka detects binary mode (ce_ headers present)"""
     message = KafkaMessage(
         headers={
+            "content-type": b"application/json",
             "ce_type": b"com.example.test",
             "ce_source": b"/test",
             "ce_id": b"123",
@@ -524,6 +525,34 @@ def test_from_kafka_detects_structured_mode() -> None:
     event = from_kafka(message, JSONFormat(), CloudEvent)
 
     assert event.get_type() == "com.example.test"
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"ce_subject": b"orders", "content-type": b"application/cloudevents+json"},
+        {
+            "ce_specversion": b"1.0",
+            "ce_source": b"/test",
+            "ce_type": b"com.example.test",
+            "ce_id": b"123",
+            "Content-Type": b"Application/CloudEvents+JSON; charset=utf-8",
+        },
+    ],
+)
+def test_from_kafka_structured_with_metadata_headers(headers: dict[str, bytes]) -> None:
+    message = KafkaMessage(
+        headers=headers,
+        key=None,
+        value=(
+            b'{"specversion":"1.0","source":"/test","type":"com.example.test",'
+            b'"id":"123","subject":"orders","data":{"amount":5}}'
+        ),
+    )
+
+    event = from_kafka(message, JSONFormat(), CloudEvent)
+
+    assert event.get_data() == {"amount": 5}
 
 
 def test_from_kafka_case_insensitive_detection() -> None:
