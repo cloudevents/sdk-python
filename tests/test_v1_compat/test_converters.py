@@ -57,3 +57,10 @@ def test_converters_case_insensitive_headers_and_content_type():
         content_type="APPLICATION/CLOUDEVENTS+JSON; charset=utf-8",
         headers=mixed_headers,
     )
+    assert not structured.JSONHTTPCloudEventConverter().can_read(
+        content_type="application/cloudevents+jsonl", headers=mixed_headers
+    )
+    assert not structured.JSONHTTPCloudEventConverter().can_read(
+        content_type="application/cloudevents+jsonl; charset=utf-8",
+        headers=mixed_headers,
+    )
