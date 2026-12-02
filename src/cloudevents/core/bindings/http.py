@@ -55,17 +55,44 @@ def _encode_header_value(value: Any) -> str:
     return quote(str(value), safe=_CE_SAFE_CHARS)
 
 
+def _unescape_header_value(value: str) -> str:
+    """
+    Undo HTTP quoting of a header value, as required before percent-decoding.
+
+    Surrounding whitespace is trimmed and double quotes that group text are
+    removed, honouring backslash escapes inside them.
+
+    See https://github.com/cloudevents/spec/blob/main/cloudevents/bindings/http-protocol-binding.md#3132-http-header-values
+
+    :param value: The raw header value
+    :return: The header value without HTTP quoting
+    """
+    value = value.strip(" \t")
+    unescaped = []
+    in_quotes = False
+    chars = iter(value)
+    for char in chars:
+        if char == '"':
+            in_quotes = not in_quotes
+        elif char == "\\" and in_quotes:
+            unescaped.append(next(chars, ""))
+        else:
+            unescaped.append(char)
+    return "".join(unescaped)
+
+
 def _decode_header_value(attr_name: str, value: str) -> Any:
     """
     Decode a CloudEvent attribute value from an HTTP header.
 
-    Applies percent-decoding and parses the 'time' attribute as datetime.
+    Removes HTTP quoting, applies percent-decoding and parses the 'time'
+    attribute as datetime.
 
     :param attr_name: The name of the CloudEvent attribute
     :param value: The percent-encoded header value
     :return: Decoded value (datetime for 'time' attribute, string otherwise)
     """
-    decoded = unquote(value)
+    decoded = unquote(_unescape_header_value(value))
     if attr_name == TIME_ATTR:
         return isoparse(decoded)
     return decoded
