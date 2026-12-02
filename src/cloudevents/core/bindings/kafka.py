@@ -307,7 +307,8 @@ def from_kafka(
     Auto-detects CloudEvents version and uses appropriate event factory if not provided.
 
     Automatically detects whether the message uses binary or structured content mode:
-    - If any ce_ prefixed headers are present → binary mode
+    - If content-type matches the supplied event format → structured mode
+    - Otherwise, if any ce_ prefixed headers are present → binary mode
     - Otherwise → structured mode
 
     This function provides a convenient way to handle both content modes without
@@ -338,6 +339,14 @@ def from_kafka(
     :param event_factory: Factory function to create CloudEvent instances (auto-detected if None)
     :return: CloudEvent instance
     """
+    # Structured messages may include ce_ headers alongside the envelope.
+    for name, value in message.headers.items():
+        if name.lower() == CONTENT_TYPE_HEADER:
+            media_type = value.partition(b";")[0].strip().lower()
+            format_type = event_format.get_content_type().partition(";")[0].strip()
+            if media_type == format_type.lower().encode("utf-8"):
+                return from_structured(message, event_format, event_factory)
+
     for header_name in message.headers.keys():
         if header_name.lower().startswith(CE_PREFIX):
             return from_binary(message, event_format, event_factory)
