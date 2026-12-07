@@ -68,6 +68,9 @@ def _unescape_header_value(value: str) -> str:
     :return: The header value without HTTP quoting
     """
     value = value.strip(" \t")
+    # most values have no quotes and this check is much faster than the loop
+    if '"' not in value:
+        return value
     unescaped = []
     in_quotes = False
     chars = iter(value)
