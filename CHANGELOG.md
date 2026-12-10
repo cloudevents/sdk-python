@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed Kafka binary mode unmarshalling to ignore unrelated binary header values. ([#308])
 - Fixed JSON decoding to treat `null` attribute values as omitted per the CloudEvents specification. ([#309])
+- Fixed binary content mode writing Boolean attribute values as `True`/`False` and
+  Binary values as Python reprs in the HTTP, Kafka and RabbitMQ bindings; they are now
+  written as `true`/`false` and Base64. ([#336])
 
 ## [2.2.0] — 2026-06-11
 
@@ -401,3 +404,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#328]: https://github.com/cloudevents/sdk-python/pull/328
 [#329]: https://github.com/cloudevents/sdk-python/pull/329
 [#330]: https://github.com/cloudevents/sdk-python/pull/330
+[#336]: https://github.com/cloudevents/sdk-python/pull/336

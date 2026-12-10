@@ -20,7 +20,6 @@ https://github.com/knative-extensions/eventing-rabbitmq/blob/main/cloudevents-pr
 """
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Final
 
 from dateutil.parser import isoparse
@@ -29,6 +28,7 @@ from cloudevents.core.base import BaseCloudEvent, EventFactory
 from cloudevents.core.bindings.common import (
     DATACONTENTTYPE_ATTR,
     TIME_ATTR,
+    attribute_to_string,
     get_event_factory_for_version,
 )
 from cloudevents.core.formats.base import Format
@@ -97,13 +97,7 @@ def to_binary(event: BaseCloudEvent, event_format: Format) -> RabbitMQMessage:
             content_type = str(attr_value)
         else:
             header_name = f"{CE_PREFIX}{attr_name}"
-            if isinstance(attr_value, datetime):
-                s = attr_value.isoformat()
-                if s.endswith("+00:00"):
-                    s = s[:-6] + "Z"
-                headers[header_name] = s
-            else:
-                headers[header_name] = str(attr_value)
+            headers[header_name] = attribute_to_string(attr_value)
 
     data = event.get_data()
     datacontenttype = attributes.get(DATACONTENTTYPE_ATTR)
