@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added the JSON Batch format (`application/cloudevents-batch+json`) and HTTP batched
+  content mode: `BatchFormat`, `JSONFormat.write_batch`/`read_batch`, and
+  `http.to_batch`/`from_batch` with `to_events_batch`/`from_events_batch`. ([#334])
+
 ### Changed
 
 - Updated project maintainers list. ([#293])
@@ -401,3 +407,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#328]: https://github.com/cloudevents/sdk-python/pull/328
 [#329]: https://github.com/cloudevents/sdk-python/pull/329
 [#330]: https://github.com/cloudevents/sdk-python/pull/330
+[#334]: https://github.com/cloudevents/sdk-python/pull/334
