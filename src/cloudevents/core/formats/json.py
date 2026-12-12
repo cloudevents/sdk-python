@@ -180,11 +180,13 @@ class JSONFormat(Format):
 
         # Any other value (dict, list, number, bool) is serialized as JSON
         content_type = datacontenttype or self.DEFAULT_CONTENT_TYPE
-        if re.match(JSONFormat.JSON_CONTENT_TYPE_PATTERN, content_type):
+        if isinstance(data, dict) and re.match(
+            JSONFormat.JSON_CONTENT_TYPE_PATTERN, content_type
+        ):
             return dumps(data, cls=_JSONEncoderWithDatetime).encode("utf-8")
 
-        # for other contenttypes we still try to generate a json-decodable string
-        # if not possible, a string representing
+        # otherwise we still try to generate a json-decodable string
+        # if not possible (e.g. UUID, Decimal, set), a string representing
         try:
             return dumps(data, cls=_JSONEncoderWithDatetime).encode("utf-8")
         except TypeError:
