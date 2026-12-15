@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added an opt-in `unescape_header_value` argument to `from_binary`, `from_http`,
+  `from_binary_event` and `from_http_event` in the HTTP binding. It removes HTTP quoted-string
+  syntax (RFC 9110) from `ce-` header values before percent-decoding. ([#333])
+
 ### Changed
 
 - Updated project maintainers list. ([#293])
@@ -18,8 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed Kafka binary mode unmarshalling to ignore unrelated binary header values. ([#308])
 - Fixed JSON decoding to treat `null` attribute values as omitted per the CloudEvents specification. ([#309])
-- Fixed HTTP binary mode decoding of `ce-` header values that use HTTP quoted-string
-  syntax (RFC 9110); they are now unescaped before percent-decoding. ([#333])
 
 ## [2.2.0] — 2026-06-11
 
