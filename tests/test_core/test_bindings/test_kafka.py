@@ -515,10 +515,13 @@ def test_from_kafka_detects_binary_mode() -> None:
     assert event.get_type() == "com.example.test"
 
 
-def test_from_kafka_detects_structured_mode() -> None:
+@pytest.mark.parametrize(
+    "content_type", [b"application/cloudevents+json", "application/cloudevents+json"]
+)
+def test_from_kafka_detects_structured_mode(content_type: Any) -> None:
     """Test from_kafka detects structured mode (no ce_ headers)"""
     message = KafkaMessage(
-        headers={"content-type": b"application/cloudevents+json"},
+        headers={"content-type": content_type},
         key=None,
         value=b'{"type":"com.example.test","source":"/test","id":"123","specversion":"1.0"}',
     )

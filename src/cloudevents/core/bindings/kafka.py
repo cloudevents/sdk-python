@@ -341,7 +341,7 @@ def from_kafka(
     """
     # Structured messages may include ce_ headers alongside the envelope.
     for name, value in message.headers.items():
-        if name.lower() == CONTENT_TYPE_HEADER:
+        if name.lower() == CONTENT_TYPE_HEADER and isinstance(value, bytes):
             media_type = value.partition(b";")[0].strip().lower()
             format_type = event_format.get_content_type().partition(";")[0].strip()
             if media_type == format_type.lower().encode("utf-8"):
