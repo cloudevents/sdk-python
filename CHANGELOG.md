@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed Kafka mode detection to prefer a matching structured content type over `ce_` headers. Structured messages without `ce_` headers still accept a string `content-type` value. ([#339])
 - Fixed Kafka binary mode unmarshalling to ignore unrelated binary header values. ([#308])
 - Fixed JSON decoding to treat `null` attribute values as omitted per the CloudEvents specification. ([#309])
 
@@ -408,3 +409,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#329]: https://github.com/cloudevents/sdk-python/pull/329
 [#330]: https://github.com/cloudevents/sdk-python/pull/330
 [#333]: https://github.com/cloudevents/sdk-python/pull/333
+[#339]: https://github.com/cloudevents/sdk-python/pull/339
