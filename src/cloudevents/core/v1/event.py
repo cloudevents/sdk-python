@@ -59,6 +59,8 @@ class CloudEvent(BaseCloudEvent):
         :raises CloudEventValidationError: If any of the required attributes
             are missing or have invalid values.
         """
+        # Copy so that the generated defaults don't end up in the caller's dict.
+        attributes = dict(attributes)
         if "specversion" not in attributes:
             attributes["specversion"] = SPECVERSION_V1_0
         if "id" not in attributes:
