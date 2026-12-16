@@ -429,6 +429,65 @@ def test_from_binary_header_decoding() -> None:
     assert event.get_subject() == "Hello World!"
 
 
+def _message_with_headers(**headers: str) -> HTTPMessage:
+    return HTTPMessage(
+        headers={
+            "ce-type": "com.example.test",
+            "ce-source": "/test",
+            "ce-id": "test-123",
+            "ce-specversion": "1.0",
+            **{f"ce-{name}": value for name, value in headers.items()},
+        },
+        body=b"",
+    )
+
+
+@pytest.mark.parametrize(
+    "header_value,expected",
+    [
+        ('"word1    word2"', "word1    word2"),
+        ('"say \\"hi\\""', 'say "hi"'),
+        ('"a%20b"', "a b"),
+        ("  padded  ", "padded"),
+        ("\tpadded\t", "padded"),
+    ],
+)
+@pytest.mark.parametrize(
+    "reader", [from_binary, from_http, from_binary_event, from_http_event]
+)
+def test_from_binary_unescapes_quoted_header_values(
+    reader: Any, header_value: str, expected: str
+) -> None:
+    """Test that HTTP quoting is removed before percent-decoding when asked for"""
+    message = _message_with_headers(subject=header_value)
+
+    event = reader(message, JSONFormat(), unescape_header_value=True)
+
+    assert event.get_subject() == expected
+
+
+@pytest.mark.parametrize("header_value", ['"word1    word2"', 'say "hi"', "  padded  "])
+@pytest.mark.parametrize(
+    "reader", [from_binary, from_http, from_binary_event, from_http_event]
+)
+def test_from_binary_keeps_header_quotes_by_default(
+    reader: Any, header_value: str
+) -> None:
+    """Test that header values are only percent-decoded by default"""
+    event = reader(_message_with_headers(subject=header_value), JSONFormat())
+
+    assert event.get_subject() == header_value
+
+
+def test_from_binary_quoted_specversion() -> None:
+    """Test that a quoted ce-specversion is accepted when unescaping"""
+    message = _message_with_headers(specversion='"1.0"')
+
+    event = from_binary(message, JSONFormat(), unescape_header_value=True)
+
+    assert event.get_specversion() == "1.0"
+
+
 def test_from_binary_case_insensitive_headers() -> None:
     """Test that header parsing is case-insensitive"""
     message = HTTPMessage(
