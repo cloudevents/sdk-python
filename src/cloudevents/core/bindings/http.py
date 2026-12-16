@@ -56,7 +56,38 @@ def _encode_header_value(value: Any) -> str:
     return quote(str(value), safe=_CE_SAFE_CHARS)
 
 
-def _decode_header_value(attr_name: str, value: str) -> Any:
+def _unescape_header_value(value: str) -> str:
+    """
+    Undo HTTP quoting of a header value, as required before percent-decoding.
+
+    Surrounding whitespace is trimmed and double quotes that group text are
+    removed, honouring backslash escapes inside them.
+
+    See https://github.com/cloudevents/spec/blob/main/cloudevents/bindings/http-protocol-binding.md#3132-http-header-values
+
+    :param value: The raw header value
+    :return: The header value without HTTP quoting
+    """
+    value = value.strip(" \t")
+    # most values have no quotes and this check is much faster than the loop
+    if '"' not in value:
+        return value
+    unescaped = []
+    in_quotes = False
+    chars = iter(value)
+    for char in chars:
+        if char == '"':
+            in_quotes = not in_quotes
+        elif char == "\\" and in_quotes:
+            unescaped.append(next(chars, ""))
+        else:
+            unescaped.append(char)
+    return "".join(unescaped)
+
+
+def _decode_header_value(
+    attr_name: str, value: str, unescape_header_value: bool = False
+) -> Any:
     """
     Decode a CloudEvent attribute value from an HTTP header.
 
@@ -64,8 +95,11 @@ def _decode_header_value(attr_name: str, value: str) -> Any:
 
     :param attr_name: The name of the CloudEvent attribute
     :param value: The percent-encoded header value
+    :param unescape_header_value: Remove HTTP quoting before percent-decoding
     :return: Decoded value (datetime for 'time' attribute, string otherwise)
     """
+    if unescape_header_value:
+        value = _unescape_header_value(value)
     decoded = unquote(value)
     if attr_name == TIME_ATTR:
         return isoparse(decoded)
@@ -141,6 +175,8 @@ def from_binary(
     message: HTTPMessage,
     event_format: Format,
     event_factory: EventFactory | None = None,
+    *,
+    unescape_header_value: bool = False,
 ) -> BaseCloudEvent:
     """
     Parse an HTTP binary content mode message to a CloudEvent.
@@ -166,6 +202,9 @@ def from_binary(
     :param message: HTTPMessage to parse
     :param event_format: Format implementation for data deserialization
     :param event_factory: Factory function to create CloudEvent instances (auto-detected if None)
+    :param unescape_header_value: Undo HTTP quoting and trim whitespace in ce- header
+        values before percent-decoding, as the HTTP binding requires. Off by default
+        because unencoded double quotes are lost.
     :return: CloudEvent instance
     """
     attributes: dict[str, Any] = {}
@@ -175,7 +214,9 @@ def from_binary(
 
         if normalized_name.startswith(CE_PREFIX):
             attr_name = normalized_name[len(CE_PREFIX) :]
-            attributes[attr_name] = _decode_header_value(attr_name, header_value)
+            attributes[attr_name] = _decode_header_value(
+                attr_name, header_value, unescape_header_value
+            )
         elif normalized_name == CONTENT_TYPE_HEADER:
             attributes[DATACONTENTTYPE_ATTR] = header_value
 
@@ -289,6 +330,8 @@ def from_http(
     message: HTTPMessage,
     event_format: Format,
     event_factory: EventFactory | None = None,
+    *,
+    unescape_header_value: bool = False,
 ) -> BaseCloudEvent:
     """
     Parse an HTTP message to a CloudEvent with automatic mode detection.
@@ -323,13 +366,21 @@ def from_http(
     :param message: HTTPMessage to parse
     :param event_format: Format implementation for deserialization
     :param event_factory: Factory function to create CloudEvent instances (auto-detected if None)
+    :param unescape_header_value: Undo HTTP quoting and trim whitespace in ce- header
+        values before percent-decoding, as the HTTP binding requires. Off by default
+        because unencoded double quotes are lost.
     :return: CloudEvent instance
     :raises ValueError: If the message is a batch (use from_batch instead)
     """
     _reject_batch(message, event_format)
 
     if any(key.lower().startswith(CE_PREFIX) for key in message.headers.keys()):
-        return from_binary(message, event_format, event_factory)
+        return from_binary(
+            message,
+            event_format,
+            event_factory,
+            unescape_header_value=unescape_header_value,
+        )
 
     return from_structured(message, event_format, event_factory)
 
@@ -421,6 +472,8 @@ def to_binary_event(
 def from_binary_event(
     message: HTTPMessage,
     event_format: Format | None = None,
+    *,
+    unescape_header_value: bool = False,
 ) -> BaseCloudEvent:
     """
     Convenience wrapper for from_binary with JSON format and auto-detection.
@@ -433,11 +486,16 @@ def from_binary_event(
 
     :param message: HTTPMessage to parse
     :param event_format: Format implementation (defaults to JSONFormat)
+    :param unescape_header_value: Undo HTTP quoting and trim whitespace in ce- header
+        values before percent-decoding, as the HTTP binding requires. Off by default
+        because unencoded double quotes are lost.
     :return: CloudEvent instance (v0.3 or v1.0 based on specversion)
     """
     if event_format is None:
         event_format = JSONFormat()
-    return from_binary(message, event_format, None)
+    return from_binary(
+        message, event_format, None, unescape_header_value=unescape_header_value
+    )
 
 
 def to_structured_event(
@@ -533,6 +591,8 @@ def from_events_batch(
 def from_http_event(
     message: HTTPMessage,
     event_format: Format | None = None,
+    *,
+    unescape_header_value: bool = False,
 ) -> BaseCloudEvent:
     """
     Convenience wrapper for from_http with JSON format and auto-detection.
@@ -544,8 +604,13 @@ def from_http_event(
 
     :param message: HTTPMessage to parse
     :param event_format: Format implementation (defaults to JSONFormat)
+    :param unescape_header_value: Undo HTTP quoting and trim whitespace in ce- header
+        values before percent-decoding, as the HTTP binding requires. Off by default
+        because unencoded double quotes are lost.
     :return: CloudEvent instance (v0.3 or v1.0 based on specversion)
     """
     if event_format is None:
         event_format = JSONFormat()
-    return from_http(message, event_format, None)
+    return from_http(
+        message, event_format, None, unescape_header_value=unescape_header_value
+    )
