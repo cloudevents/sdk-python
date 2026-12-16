@@ -13,8 +13,10 @@
 #    under the License.
 
 from datetime import datetime, timezone
+from decimal import Decimal
 from json import dumps, loads
 from typing import Any
+from uuid import UUID
 
 import pytest
 
@@ -339,6 +341,29 @@ def test_write_data_dict(content_type: str) -> None:
 
     assert isinstance(result, bytes)
     assert loads(result) == data
+
+
+@pytest.mark.parametrize(
+    "content_type", [None, "application/json", "application/octet-stream"]
+)
+@pytest.mark.parametrize("data", [["a", {"b": None}], True, 1.5])
+def test_write_data_non_dict_json_value(content_type: str, data: Any) -> None:
+    formatter = JSONFormat()
+    result = formatter.write_data(data, datacontenttype=content_type)
+
+    assert isinstance(result, bytes)
+    assert loads(result) == data
+
+
+@pytest.mark.parametrize(
+    "content_type", [None, "application/json", "application/octet-stream"]
+)
+@pytest.mark.parametrize("data", [UUID(int=1), Decimal("1.5"), {"a"}])
+def test_write_data_non_json_encodable_value(content_type: str, data: Any) -> None:
+    formatter = JSONFormat()
+    result = formatter.write_data(data, datacontenttype=content_type)
+
+    assert result == str(data).encode("utf-8")
 
 
 @pytest.mark.parametrize("content_type", [None, "application/json"])
