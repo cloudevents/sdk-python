@@ -46,7 +46,8 @@ class JSONFormat(Format):
     CONTENT_TYPE: Final[str] = "application/cloudevents+json"
     DEFAULT_CONTENT_TYPE: Final[str] = "application/json"
     JSON_CONTENT_TYPE_PATTERN: Pattern[str] = re.compile(
-        r"^(application|text)/([a-zA-Z0-9\-\.]+\+)?json(;.*)?$"
+        r"^(application|text)/([a-zA-Z0-9\-\.]+\+)?json(;.*)?$",
+        re.IGNORECASE | re.ASCII,
     )
 
     def read(
