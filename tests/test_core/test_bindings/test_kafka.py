@@ -848,3 +848,16 @@ def test_binary_rejects_invalid_utf8_in_cloudevent_headers(header: str) -> None:
     )
     with pytest.raises(UnicodeDecodeError):
         from_binary(message, JSONFormat())
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [(True, "true"), (False, "false"), (b"", "AQI="), (7, "7")],
+)
+def test_to_binary_writes_canonical_attribute_strings(
+    value: Any, expected: str
+) -> None:
+    """Boolean and Binary extension values use the CloudEvents string forms"""
+    message = to_binary(create_event({"ext": value}), JSONFormat())
+
+    assert message.headers["ce_ext"] == expected.encode("utf-8")

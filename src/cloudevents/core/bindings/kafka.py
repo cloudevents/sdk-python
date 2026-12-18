@@ -13,7 +13,6 @@
 #    under the License.
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Callable, Final
 
 from dateutil.parser import isoparse
@@ -23,6 +22,7 @@ from cloudevents.core.bindings.common import (
     CONTENT_TYPE_HEADER,
     DATACONTENTTYPE_ATTR,
     TIME_ATTR,
+    attribute_to_string,
     get_event_factory_for_version,
 )
 from cloudevents.core.formats.base import Format
@@ -114,13 +114,7 @@ def to_binary(
             headers[CONTENT_TYPE_HEADER] = str(attr_value).encode("utf-8")
         else:
             header_name = f"{CE_PREFIX}{attr_name}"
-            if isinstance(attr_value, datetime):
-                s = attr_value.isoformat()
-                if s.endswith("+00:00"):
-                    s = s[:-6] + "Z"
-                headers[header_name] = s.encode("utf-8")
-            else:
-                headers[header_name] = str(attr_value).encode("utf-8")
+            headers[header_name] = attribute_to_string(attr_value).encode("utf-8")
 
     data = event.get_data()
     datacontenttype = attributes.get(DATACONTENTTYPE_ATTR)

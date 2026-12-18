@@ -19,6 +19,7 @@ This module provides shared functionality for protocol bindings (HTTP, Kafka, et
 to handle CloudEvent attribute encoding and decoding per the CloudEvents specification.
 """
 
+import base64
 from datetime import datetime
 from typing import Any, Final
 from urllib.parse import quote, unquote
@@ -35,6 +36,27 @@ CONTENT_TYPE_HEADER: Final[str] = "content-type"
 DATACONTENTTYPE_ATTR: Final[str] = "datacontenttype"
 
 
+def attribute_to_string(value: Any) -> str:
+    """
+    Convert a CloudEvent attribute value to its canonical string form, as defined by
+    the CloudEvents type system: Boolean as ``true``/``false``, Binary as Base64,
+    Timestamp as RFC 3339 (with ``Z`` for UTC). Other values use ``str()``.
+
+    :param value: The attribute value to convert
+    :return: The canonical string form of the value
+    """
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (bytes, bytearray)):
+        return base64.b64encode(value).decode("ascii")
+    if isinstance(value, datetime):
+        str_value = value.isoformat()
+        if str_value.endswith("+00:00"):
+            str_value = str_value[:-6] + "Z"
+        return str_value
+    return str(value)
+
+
 def encode_header_value(value: Any) -> str:
     """
     Encode a CloudEvent attribute value for use in a protocol header.
@@ -45,13 +67,7 @@ def encode_header_value(value: Any) -> str:
     :param value: The attribute value to encode
     :return: Percent-encoded string suitable for protocol headers
     """
-    if isinstance(value, datetime):
-        str_value = value.isoformat()
-        if str_value.endswith("+00:00"):
-            str_value = str_value[:-6] + "Z"
-        return quote(str_value, safe="")
-
-    return quote(str(value), safe="")
+    return quote(attribute_to_string(value), safe="")
 
 
 def decode_header_value(attr_name: str, value: str) -> Any:
