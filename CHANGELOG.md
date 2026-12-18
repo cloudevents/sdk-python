@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed Kafka binary mode unmarshalling to ignore unrelated binary header values. ([#308])
 - Fixed JSON decoding to treat `null` attribute values as omitted per the CloudEvents specification. ([#309])
+- Fixed the `CloudEvent` constructor writing the generated `id`, `time` and `specversion` into
+  the `attributes` dict passed by the caller. Events created from the same dict no longer share
+  an `id` and `time`. Code that reads these values from that dict needs to use the event instead. ([#344])
 
 ## [2.2.0] — 2026-06-11
 
@@ -412,3 +415,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#330]: https://github.com/cloudevents/sdk-python/pull/330
 [#333]: https://github.com/cloudevents/sdk-python/pull/333
 [#334]: https://github.com/cloudevents/sdk-python/pull/334
+[#344]: https://github.com/cloudevents/sdk-python/pull/344
