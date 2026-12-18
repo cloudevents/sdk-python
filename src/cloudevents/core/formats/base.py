@@ -12,7 +12,8 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from typing import Any, Protocol
+from collections.abc import Sequence
+from typing import Any, Protocol, runtime_checkable
 
 from cloudevents.core.base import BaseCloudEvent, EventFactory
 
@@ -86,5 +87,55 @@ class Format(Protocol):
         Get the Content-Type header value for structured mode.
 
         :return: Content type string for CloudEvents structured content mode
+        """
+        ...
+
+
+@runtime_checkable
+class BatchFormat(Format, Protocol):
+    """
+    Protocol for formats that also support batches of CloudEvents.
+
+    It is separate from :class:`Format`, so a format can support single events
+    without implementing batches, and existing ``Format`` implementations keep
+    working. It is ``runtime_checkable``, so code that takes a ``Format`` can
+    detect batch support with ``isinstance``.
+
+    All CloudEvents in a batch MUST have the same ``specversion`` (CloudEvents
+    spec, "Event batching").
+    """
+
+    def write_batch(self, events: Sequence[BaseCloudEvent]) -> bytes:
+        """
+        Serialize CloudEvents into the format's batch representation.
+
+        :param events: The CloudEvents to serialize.
+        :return: The batch serialized as bytes.
+        :raises ValueError: If the events have different ``specversion`` values.
+        """
+        ...
+
+    def read_batch(
+        self,
+        event_factory: EventFactory | None,
+        data: str | bytes,
+    ) -> list[BaseCloudEvent]:
+        """
+        Deserialize the format's batch representation into CloudEvents.
+
+        :param event_factory: Factory to create CloudEvent instances, or None to
+                              detect the version of each event.
+        :param data: The serialized batch as a string or bytes.
+        :return: The CloudEvents in the batch, in order.
+        :raises ValueError: If the batch is malformed, an event in it is invalid,
+                            or the events have different ``specversion`` values.
+        """
+        ...
+
+    def get_batch_content_type(self) -> str:
+        """
+        Get the Content-Type header value for batches.
+
+        :return: Media type of the format's batch representation.
         """
         ...

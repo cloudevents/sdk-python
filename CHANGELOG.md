@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added an opt-in `unescape_header_value` argument to `from_binary`, `from_http`,
   `from_binary_event` and `from_http_event` in the HTTP binding. It removes HTTP quoted-string
   syntax (RFC 9110) from `ce-` header values before percent-decoding. ([#333])
+- Added the JSON Batch format (`application/cloudevents-batch+json`) and HTTP batched
+  content mode: `BatchFormat`, `JSONFormat.write_batch`/`read_batch`, and
+  `http.to_batch`/`from_batch` with `to_events_batch`/`from_events_batch`. ([#334])
 
 ### Changed
 
@@ -411,4 +414,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#329]: https://github.com/cloudevents/sdk-python/pull/329
 [#330]: https://github.com/cloudevents/sdk-python/pull/330
 [#333]: https://github.com/cloudevents/sdk-python/pull/333
+[#334]: https://github.com/cloudevents/sdk-python/pull/334
 [#344]: https://github.com/cloudevents/sdk-python/pull/344

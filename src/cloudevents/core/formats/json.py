@@ -14,6 +14,7 @@
 
 import base64
 import re
+from collections.abc import Sequence
 from datetime import datetime
 from json import JSONEncoder, dumps, loads
 from typing import Any, Final, Pattern
@@ -21,7 +22,7 @@ from typing import Any, Final, Pattern
 from dateutil.parser import isoparse
 
 from cloudevents.core.base import BaseCloudEvent, EventFactory
-from cloudevents.core.formats.base import Format
+from cloudevents.core.formats.base import BatchFormat
 from cloudevents.core.spec import SPECVERSION_V0_3, SPECVERSION_V1_0
 
 
@@ -42,8 +43,18 @@ class _JSONEncoderWithDatetime(JSONEncoder):
         return super().default(obj)
 
 
-class JSONFormat(Format):
+def _check_same_specversion(events: Sequence[BaseCloudEvent]) -> None:
+    specversions = {str(event.get_attributes().get("specversion")) for event in events}
+    if len(specversions) > 1:
+        raise ValueError(
+            "All CloudEvents in a batch MUST have the same specversion, "
+            f"got {', '.join(sorted(specversions))}"
+        )
+
+
+class JSONFormat(BatchFormat):
     CONTENT_TYPE: Final[str] = "application/cloudevents+json"
+    BATCH_CONTENT_TYPE: Final[str] = "application/cloudevents-batch+json"
     DEFAULT_CONTENT_TYPE: Final[str] = "application/json"
     JSON_CONTENT_TYPE_PATTERN: Pattern[str] = re.compile(
         r"^(application|text)/([a-zA-Z0-9\-\.]+\+)?json(;.*)?$"
@@ -72,12 +83,56 @@ class JSONFormat(Format):
         else:
             decoded_data = data
 
+        return self._read_event(event_factory, loads(decoded_data))
+
+    def read_batch(
+        self,
+        event_factory: EventFactory | None,
+        data: str | bytes,
+    ) -> list[BaseCloudEvent]:
+        """
+        Read CloudEvents from a JSON batch: a JSON array of events in the JSON
+        event format (JSON format section 4).
+
+        :param event_factory: A factory function to create CloudEvent instances.
+                             If None, the version is detected for each event.
+        :param data: The JSON batch as a byte array or string.
+        :return: The CloudEvents in the batch, in order.
+        :raises ValueError: If the data is not a JSON array of JSON objects, an
+                            event in it is invalid, or the events have
+                            different specversion values.
+        """
+        decoded_data = data.decode("utf-8") if isinstance(data, bytes) else data
+        raw_events = loads(decoded_data)
+        if not isinstance(raw_events, list):
+            raise ValueError(
+                f"A JSON batch must be a JSON array, got {type(raw_events).__name__}"
+            )
+
+        events: list[BaseCloudEvent] = []
+        for index, raw_event in enumerate(raw_events):
+            if not isinstance(raw_event, dict):
+                raise ValueError(
+                    f"JSON batch element at index {index} must be a JSON object, "
+                    f"got {type(raw_event).__name__}"
+                )
+            try:
+                events.append(self._read_event(event_factory, raw_event))
+            except Exception as exc:
+                raise ValueError(
+                    f"Invalid CloudEvent at index {index} of the JSON batch: {exc}"
+                ) from exc
+
+        _check_same_specversion(events)
+        return events
+
+    def _read_event(
+        self, event_factory: EventFactory | None, raw_event: dict[str, Any]
+    ) -> BaseCloudEvent:
         # JSON null attributes have the same meaning as omitted attributes.
         # Only filter the envelope; null values inside data are payload content.
         event_attributes = {
-            key: value
-            for key, value in loads(decoded_data).items()
-            if value is not None
+            key: value for key, value in raw_event.items() if value is not None
         }
 
         # Auto-detect version if factory not provided
@@ -125,32 +180,50 @@ class JSONFormat(Format):
         :param event: The CloudEvent to write.
         :return: The CloudEvent as a JSON formatted byte array.
         """
+        return dumps(self._event_to_dict(event), cls=_JSONEncoderWithDatetime).encode(
+            "utf-8"
+        )
+
+    def write_batch(self, events: Sequence[BaseCloudEvent]) -> bytes:
+        """
+        Write CloudEvents as a JSON batch: a JSON array of events in the JSON
+        event format (JSON format section 4).
+
+        :param events: The CloudEvents to write.
+        :return: The JSON batch as a byte array.
+        :raises ValueError: If the events have different specversion values.
+        """
+        _check_same_specversion(events)
+        return dumps(
+            [self._event_to_dict(event) for event in events],
+            cls=_JSONEncoderWithDatetime,
+        ).encode("utf-8")
+
+    def _event_to_dict(self, event: BaseCloudEvent) -> dict[str, Any]:
         event_data = event.get_data()
         event_dict: dict[str, Any] = dict(event.get_attributes())
         specversion = event_dict.get("specversion", SPECVERSION_V1_0)
 
-        if event_data is not None:
-            if isinstance(event_data, (bytes, bytearray)):
-                # Handle binary data based on version
-                if specversion == SPECVERSION_V0_3:
-                    # v0.3: Use datacontentencoding with base64-encoded data field
-                    event_dict["datacontentencoding"] = "base64"
-                    event_dict["data"] = base64.b64encode(event_data).decode("utf-8")
-                else:
-                    # v1.0: Use data_base64 field
-                    event_dict["data_base64"] = base64.b64encode(event_data).decode(
-                        "utf-8"
-                    )
-            else:
-                datacontenttype = event_dict.get(
-                    "datacontenttype", self.DEFAULT_CONTENT_TYPE
-                )
-                if re.match(JSONFormat.JSON_CONTENT_TYPE_PATTERN, datacontenttype):
-                    event_dict["data"] = event_data
-                else:
-                    event_dict["data"] = str(event_data)
+        if event_data is None:
+            return event_dict
 
-        return dumps(event_dict, cls=_JSONEncoderWithDatetime).encode("utf-8")
+        if isinstance(event_data, (bytes, bytearray)):
+            # Handle binary data based on version
+            if specversion == SPECVERSION_V0_3:
+                # v0.3: Use datacontentencoding with base64-encoded data field
+                event_dict["datacontentencoding"] = "base64"
+                event_dict["data"] = base64.b64encode(event_data).decode("utf-8")
+            else:
+                # v1.0: Use data_base64 field
+                event_dict["data_base64"] = base64.b64encode(event_data).decode("utf-8")
+            return event_dict
+
+        datacontenttype = event_dict.get("datacontenttype", self.DEFAULT_CONTENT_TYPE)
+        if re.match(JSONFormat.JSON_CONTENT_TYPE_PATTERN, datacontenttype):
+            event_dict["data"] = event_data
+        else:
+            event_dict["data"] = str(event_data)
+        return event_dict
 
     def write_data(
         self,
@@ -236,3 +309,11 @@ class JSONFormat(Format):
         :return: Content type string for CloudEvents structured content mode
         """
         return self.CONTENT_TYPE
+
+    def get_batch_content_type(self) -> str:
+        """
+        Get the Content-Type header value for batched content mode.
+
+        :return: Content type string for a JSON batch of CloudEvents
+        """
+        return self.BATCH_CONTENT_TYPE

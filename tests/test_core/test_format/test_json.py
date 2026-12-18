@@ -19,7 +19,10 @@ from typing import Any
 import pytest
 
 from cloudevents.core.base import BaseCloudEvent, EventFactory
+from cloudevents.core.exceptions import CloudEventValidationError
+from cloudevents.core.formats.base import BatchFormat
 from cloudevents.core.formats.json import JSONFormat
+from cloudevents.core.v03.event import CloudEvent as CloudEventV03
 from cloudevents.core.v1.event import CloudEvent
 
 
@@ -389,3 +392,127 @@ def test_read_null_attributes_are_not_passed_to_custom_factory() -> None:
     assert "subject" not in received
     assert "extension" not in received
     assert event.get_data() is None
+
+
+def _batch_events() -> list[CloudEvent]:
+    return [
+        CloudEvent(
+            attributes={
+                "type": "com.example.json",
+                "source": "/json",
+                "id": "1",
+                "datacontenttype": "application/json",
+            },
+            data={"key": "value"},
+        ),
+        CloudEvent(
+            attributes={
+                "type": "com.example.binary",
+                "source": "/binary",
+                "id": "2",
+                "datacontenttype": "application/octet-stream",
+            },
+            data=b"\x00\x01",
+        ),
+        CloudEvent(
+            attributes={"type": "com.example.empty", "source": "/empty", "id": "3"},
+            data=None,
+        ),
+    ]
+
+
+def test_write_batch_is_array_of_json_events() -> None:
+    events = _batch_events()
+
+    batch = loads(JSONFormat().write_batch(events))
+
+    assert batch == [loads(JSONFormat().write(event)) for event in events]
+    assert batch[1]["data_base64"] == "AAE="
+
+
+@pytest.mark.parametrize("event_factory", [CloudEvent, None])
+def test_read_batch_round_trip(event_factory: EventFactory | None) -> None:
+    events = _batch_events()
+
+    result = JSONFormat().read_batch(event_factory, JSONFormat().write_batch(events))
+
+    assert [e.get_attributes() for e in result] == [e.get_attributes() for e in events]
+    assert [e.get_data() for e in result] == [e.get_data() for e in events]
+
+
+def test_read_batch_detects_version() -> None:
+    data = dumps(
+        [
+            {"specversion": "0.3", "type": "t", "source": "/s", "id": "1"},
+            {"specversion": "0.3", "type": "t", "source": "/s", "id": "2"},
+        ]
+    )
+
+    result = JSONFormat().read_batch(None, data)
+
+    assert all(isinstance(event, CloudEventV03) for event in result)
+    assert [e.get_id() for e in result] == ["1", "2"]
+
+
+def test_read_batch_rejects_mixed_specversions() -> None:
+    data = dumps(
+        [
+            {"specversion": "1.0", "type": "t", "source": "/s", "id": "1"},
+            {"specversion": "0.3", "type": "t", "source": "/s", "id": "2"},
+        ]
+    )
+
+    with pytest.raises(ValueError, match="same specversion, got 0.3, 1.0"):
+        JSONFormat().read_batch(None, data)
+
+
+def test_write_batch_rejects_mixed_specversions() -> None:
+    events = [
+        CloudEvent(attributes={"type": "t", "source": "/s", "id": "1"}),
+        CloudEventV03(
+            attributes={"specversion": "0.3", "type": "t", "source": "/s", "id": "2"}
+        ),
+    ]
+
+    with pytest.raises(ValueError, match="same specversion"):
+        JSONFormat().write_batch(events)
+
+
+def test_read_batch_reports_invalid_event_index() -> None:
+    data = dumps(
+        [
+            {"specversion": "1.0", "type": "t", "source": "/s", "id": "1"},
+            {"specversion": "1.0", "source": "/s", "id": "2"},
+        ]
+    )
+
+    with pytest.raises(ValueError, match="index 1 of the JSON batch") as exc_info:
+        JSONFormat().read_batch(None, data)
+
+    assert isinstance(exc_info.value.__cause__, CloudEventValidationError)
+
+
+def test_json_format_is_batch_format() -> None:
+    assert isinstance(JSONFormat(), BatchFormat)
+
+
+def test_empty_batch() -> None:
+    assert JSONFormat().write_batch([]) == b"[]"
+    assert JSONFormat().read_batch(None, b"[]") == []
+
+
+@pytest.mark.parametrize(
+    "data, message",
+    [
+        (b'{"type": "t", "source": "/s", "id": "1"}', "JSON array, got dict"),
+        (b"[1]", "index 0 must be a JSON object, got int"),
+        (b'["event"]', "index 0 must be a JSON object, got str"),
+    ],
+)
+def test_read_batch_rejects_non_array_of_objects(data: bytes, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        JSONFormat().read_batch(None, data)
+
+
+def test_batch_content_type() -> None:
+    assert JSONFormat().get_batch_content_type() == "application/cloudevents-batch+json"
