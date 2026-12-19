@@ -140,8 +140,12 @@ class TestToBinary(KafkaConversionTestBase):
         # Extension attributes may be non-string (e.g. int) per the CloudEvents
         # spec; to_binary must stringify them rather than raising AttributeError.
         source_event["extension1"] = 5
+        # bool is written with str(), like the core Kafka binding; pinned here
+        # so a later switch to the spec form ("true") shows up in this test.
+        source_event["extension2"] = True
         result = to_binary(source_event)
         assert result.headers["ce_extension1"] == b"5"
+        assert result.headers["ce_extension2"] == b"True"
 
     def test_raise_marshaller_exception(self, source_event):
         with pytest.raises(cloud_exceptions.DataMarshallerError):

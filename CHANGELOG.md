@@ -22,10 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Fixed `kafka.to_binary()` raising `KeyError` for events without a
-  `datacontenttype` and `AttributeError` for non-string attribute values; it now
-  omits the content-type header when `datacontenttype` is unset and stringifies
-  attribute values before encoding. ([#305])
+- Fixed `cloudevents.v1.kafka.to_binary()` raising `KeyError` for events without
+  a `datacontenttype` and `AttributeError` for non-string attribute values; it
+  now omits the content-type header when `datacontenttype` is unset and
+  stringifies attribute values before encoding. ([#305])
 - Fixed Kafka binary mode unmarshalling to ignore unrelated binary header values. ([#308])
 - Fixed JSON decoding to treat `null` attribute values as omitted per the CloudEvents specification. ([#309])
 - Fixed the `CloudEvent` constructor writing the generated `id`, `time` and `specversion` into
