@@ -21,9 +21,10 @@ def has_binary_headers(headers: typing.Mapping[str, str]) -> bool:
 
     :returns: True if all the headers are present, False otherwise.
     """
+    lowered_headers = {key.lower() for key in headers}
     return (
-        "ce-specversion" in headers
-        and "ce-source" in headers
-        and "ce-type" in headers
-        and "ce-id" in headers
+        "ce-specversion" in lowered_headers
+        and "ce-source" in lowered_headers
+        and "ce-type" in lowered_headers
+        and "ce-id" in lowered_headers
     )
