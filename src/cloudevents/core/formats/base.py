@@ -127,8 +127,10 @@ class BatchFormat(Format, Protocol):
                               detect the version of each event.
         :param data: The serialized batch as a string or bytes.
         :return: The CloudEvents in the batch, in order.
-        :raises ValueError: If the batch is malformed, an event in it is invalid,
-                            or the events have different ``specversion`` values.
+        :raises ValueError: If the batch is malformed, an event in it can't be
+                            decoded, or the events have different ``specversion``
+                            values. An event that fails validation raises the
+                            same error that ``read`` raises for it.
         """
         ...
 

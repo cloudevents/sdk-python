@@ -22,6 +22,7 @@ from typing import Any, Final, Pattern
 from dateutil.parser import isoparse
 
 from cloudevents.core.base import BaseCloudEvent, EventFactory
+from cloudevents.core.exceptions import CloudEventValidationError
 from cloudevents.core.formats.base import BatchFormat
 from cloudevents.core.spec import SPECVERSION_V0_3, SPECVERSION_V1_0
 
@@ -41,6 +42,13 @@ class _JSONEncoderWithDatetime(JSONEncoder):
             return dt
 
         return super().default(obj)
+
+
+def _add_note(exc: BaseException, note: str) -> None:
+    # BaseException.add_note() exists from Python 3.11 on.
+    add_note = getattr(exc, "add_note", None)
+    if add_note is not None:
+        add_note(note)
 
 
 def _check_same_specversion(events: Sequence[BaseCloudEvent]) -> None:
@@ -76,6 +84,7 @@ class JSONFormat(BatchFormat):
                              If None, automatically detects version from 'specversion' field.
         :param data: The JSON formatted byte array.
         :return: The CloudEvent instance.
+        :raises ValueError: If the data is not a JSON object.
         """
         decoded_data: str
         if isinstance(data, bytes):
@@ -83,7 +92,12 @@ class JSONFormat(BatchFormat):
         else:
             decoded_data = data
 
-        return self._read_event(event_factory, loads(decoded_data))
+        raw_event = loads(decoded_data)
+        if not isinstance(raw_event, dict):
+            raise ValueError(
+                f"A JSON event must be a JSON object, got {type(raw_event).__name__}"
+            )
+        return self._read_event(event_factory, raw_event)
 
     def read_batch(
         self,
@@ -98,8 +112,11 @@ class JSONFormat(BatchFormat):
                              If None, the version is detected for each event.
         :param data: The JSON batch as a byte array or string.
         :return: The CloudEvents in the batch, in order.
+        :raises CloudEventValidationError: If an event in the batch is invalid.
+                            From Python 3.11 on the exception has a note with
+                            the index of the event.
         :raises ValueError: If the data is not a JSON array of JSON objects, an
-                            event in it is invalid, or the events have
+                            event in it can't be decoded, or the events have
                             different specversion values.
         """
         decoded_data = data.decode("utf-8") if isinstance(data, bytes) else data
@@ -117,11 +134,20 @@ class JSONFormat(BatchFormat):
                     f"got {type(raw_event).__name__}"
                 )
             try:
-                events.append(self._read_event(event_factory, raw_event))
+                factory, attributes, event_data = self._decode_event(
+                    event_factory, raw_event
+                )
             except Exception as exc:
                 raise ValueError(
                     f"Invalid CloudEvent at index {index} of the JSON batch: {exc}"
                 ) from exc
+            # Errors from the factory are not wrapped, so a bug in a custom
+            # factory is not reported as an invalid event.
+            try:
+                events.append(factory(attributes, event_data))
+            except CloudEventValidationError as exc:
+                _add_note(exc, f"Invalid CloudEvent at index {index} of the JSON batch")
+                raise
 
         _check_same_specversion(events)
         return events
@@ -129,6 +155,12 @@ class JSONFormat(BatchFormat):
     def _read_event(
         self, event_factory: EventFactory | None, raw_event: dict[str, Any]
     ) -> BaseCloudEvent:
+        factory, attributes, event_data = self._decode_event(event_factory, raw_event)
+        return factory(attributes, event_data)
+
+    def _decode_event(
+        self, event_factory: EventFactory | None, raw_event: dict[str, Any]
+    ) -> tuple[EventFactory, dict[str, Any], dict[str, Any] | str | bytes | None]:
         # JSON null attributes have the same meaning as omitted attributes.
         # Only filter the envelope; null values inside data are payload content.
         event_attributes = {
@@ -167,7 +199,7 @@ class JSONFormat(BatchFormat):
             if event_data_base64 is not None:
                 event_data = base64.b64decode(event_data_base64)
 
-        return event_factory(event_attributes, event_data)
+        return event_factory, event_attributes, event_data
 
     def write(self, event: BaseCloudEvent) -> bytes:
         """
@@ -193,6 +225,8 @@ class JSONFormat(BatchFormat):
         :return: The JSON batch as a byte array.
         :raises ValueError: If the events have different specversion values.
         """
+        # A generator would be used up by the specversion check.
+        events = list(events)
         _check_same_specversion(events)
         return dumps(
             [self._event_to_dict(event) for event in events],

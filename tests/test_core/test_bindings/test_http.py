@@ -1248,6 +1248,7 @@ def test_events_batch_round_trip() -> None:
     [
         "application/cloudevents-batch+json",
         "Application/CloudEvents-Batch+JSON; charset=utf-8",
+        "application/cloudevents-batch",
     ],
 )
 def test_from_http_rejects_batch(content_type: str) -> None:

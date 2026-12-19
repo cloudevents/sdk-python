@@ -107,6 +107,7 @@ def _decode_header_value(
 
 
 CE_PREFIX: Final[str] = "ce-"
+_BATCH_CONTENT_TYPE_PREFIX: Final[str] = "application/cloudevents-batch"
 
 
 @dataclass(frozen=True)
@@ -318,10 +319,11 @@ def _reject_batch(message: HTTPMessage, event_format: Format) -> None:
         "",
     )
     received = content_type.split(";")[0].strip().lower()
-    expected = event_format.get_batch_content_type().strip().lower()
-    if received == expected:
+    # HTTP binding section 3: a content type prefixed with
+    # application/cloudevents-batch means the batched mode.
+    if received.startswith(_BATCH_CONTENT_TYPE_PREFIX):
         raise ValueError(
-            f"Content type '{received}' is the batch content type '{expected}'; "
+            f"Content type '{received}' is a batched mode content type; "
             "use from_batch() or from_events_batch() to parse batched CloudEvents"
         )
 

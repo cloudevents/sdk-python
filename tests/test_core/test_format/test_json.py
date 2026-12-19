@@ -12,6 +12,7 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+import sys
 from datetime import datetime, timezone
 from json import dumps, loads
 from typing import Any
@@ -478,7 +479,7 @@ def test_write_batch_rejects_mixed_specversions() -> None:
         JSONFormat().write_batch(events)
 
 
-def test_read_batch_reports_invalid_event_index() -> None:
+def test_read_batch_keeps_validation_error() -> None:
     data = dumps(
         [
             {"specversion": "1.0", "type": "t", "source": "/s", "id": "1"},
@@ -486,10 +487,60 @@ def test_read_batch_reports_invalid_event_index() -> None:
         ]
     )
 
-    with pytest.raises(ValueError, match="index 1 of the JSON batch") as exc_info:
+    with pytest.raises(CloudEventValidationError) as exc_info:
         JSONFormat().read_batch(None, data)
 
-    assert isinstance(exc_info.value.__cause__, CloudEventValidationError)
+    if sys.version_info >= (3, 11):
+        assert getattr(exc_info.value, "__notes__", []) == [
+            "Invalid CloudEvent at index 1 of the JSON batch"
+        ]
+
+
+@pytest.mark.parametrize(
+    "bad_attributes",
+    [
+        {"time": "x"},
+        {"time": 123},
+        {"data_base64": 5},
+        {"specversion": "0.3", "datacontentencoding": 5, "data": "x"},
+    ],
+)
+def test_read_batch_reports_decoding_error_index(
+    bad_attributes: dict[str, Any],
+) -> None:
+    second = {"specversion": "1.0", "type": "t", "source": "/s", "id": "2"}
+    second.update(bad_attributes)
+    data = dumps(
+        [{"specversion": "1.0", "type": "t", "source": "/s", "id": "1"}, second]
+    )
+
+    with pytest.raises(ValueError, match="index 1 of the JSON batch"):
+        JSONFormat().read_batch(None, data)
+
+
+def test_read_batch_does_not_wrap_event_factory_errors() -> None:
+    def broken_factory(
+        attributes: dict[str, Any], data: dict[str, Any] | str | bytes | None
+    ) -> BaseCloudEvent:
+        raise RuntimeError("factory bug")
+
+    data = dumps([{"specversion": "1.0", "type": "t", "source": "/s", "id": "1"}])
+
+    with pytest.raises(RuntimeError, match="^factory bug$"):
+        JSONFormat().read_batch(broken_factory, data)
+
+
+def test_write_batch_accepts_a_generator() -> None:
+    events = _batch_events()
+
+    batch = JSONFormat().write_batch(e for e in events)
+
+    assert batch == JSONFormat().write_batch(events)
+
+
+def test_read_rejects_non_object() -> None:
+    with pytest.raises(ValueError, match="JSON event must be a JSON object, got list"):
+        JSONFormat().read(None, b"[]")
 
 
 def test_json_format_is_batch_format() -> None:
