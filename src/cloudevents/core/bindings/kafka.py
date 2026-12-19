@@ -71,6 +71,8 @@ def to_binary(
     event: BaseCloudEvent,
     event_format: Format,
     key_mapper: KeyMapper | None = None,
+    *,
+    canonical_attribute_values: bool = False,
 ) -> KafkaMessage:
     """
     Convert a CloudEvent to Kafka binary content mode.
@@ -96,6 +98,10 @@ def to_binary(
     :param event: The CloudEvent to convert
     :param event_format: Format implementation for data serialization
     :param key_mapper: Optional function to extract message key from event (defaults to partitionkey attribute)
+    :param canonical_attribute_values: Write Boolean attribute values as ``true``/``false``
+        and Binary values as Base64, as the CloudEvents type system defines. Off by
+        default because earlier releases wrote them with ``str()``, as ``True``/``False``
+        and Python reprs, and consumers may depend on that.
     :return: KafkaMessage with ce_-prefixed headers and event data as value
     """
     headers: dict[str, bytes] = {}
@@ -114,7 +120,9 @@ def to_binary(
             headers[CONTENT_TYPE_HEADER] = str(attr_value).encode("utf-8")
         else:
             header_name = f"{CE_PREFIX}{attr_name}"
-            headers[header_name] = attribute_to_string(attr_value).encode("utf-8")
+            headers[header_name] = attribute_to_string(
+                attr_value, canonical=canonical_attribute_values
+            ).encode("utf-8")
 
     data = event.get_data()
     datacontenttype = attributes.get(DATACONTENTTYPE_ATTR)
@@ -343,6 +351,8 @@ def to_binary_event(
     event: BaseCloudEvent,
     event_format: Format | None = None,
     key_mapper: KeyMapper | None = None,
+    *,
+    canonical_attribute_values: bool = False,
 ) -> KafkaMessage:
     """
     Convenience wrapper for to_binary with JSON format and CloudEvent as defaults.
@@ -360,11 +370,20 @@ def to_binary_event(
     :param event: The CloudEvent to convert
     :param event_format: Format implementation (defaults to JSONFormat)
     :param key_mapper: Optional function to extract message key from event
+    :param canonical_attribute_values: Write Boolean attribute values as ``true``/``false``
+        and Binary values as Base64, as the CloudEvents type system defines. Off by
+        default because earlier releases wrote them with ``str()``, as ``True``/``False``
+        and Python reprs, and consumers may depend on that.
     :return: KafkaMessage with ce_-prefixed headers
     """
     if event_format is None:
         event_format = JSONFormat()
-    return to_binary(event, event_format, key_mapper)
+    return to_binary(
+        event,
+        event_format,
+        key_mapper,
+        canonical_attribute_values=canonical_attribute_values,
+    )
 
 
 def from_binary_event(

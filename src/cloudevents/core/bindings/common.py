@@ -36,24 +36,29 @@ CONTENT_TYPE_HEADER: Final[str] = "content-type"
 DATACONTENTTYPE_ATTR: Final[str] = "datacontenttype"
 
 
-def attribute_to_string(value: Any) -> str:
+def attribute_to_string(value: Any, *, canonical: bool = True) -> str:
     """
-    Convert a CloudEvent attribute value to its canonical string form, as defined by
-    the CloudEvents type system: Boolean as ``true``/``false``, Binary as Base64,
-    Timestamp as RFC 3339 (with ``Z`` for UTC). Other values use ``str()``.
+    Convert a CloudEvent attribute value to a string for binary content mode.
+
+    Timestamps use ``isoformat()`` with ``Z`` for UTC. With ``canonical`` set,
+    Boolean and Binary values use their canonical string form, as defined by the
+    CloudEvents type system: ``true``/``false`` and Base64. Otherwise they use
+    ``str()``, as earlier releases did. Other values use ``str()``.
 
     :param value: The attribute value to convert
-    :return: The canonical string form of the value
+    :param canonical: Use the canonical string form for Boolean and Binary values
+    :return: The string form of the value
     """
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, (bytes, bytearray)):
-        return base64.b64encode(value).decode("ascii")
     if isinstance(value, datetime):
         str_value = value.isoformat()
         if str_value.endswith("+00:00"):
             str_value = str_value[:-6] + "Z"
         return str_value
+    if canonical:
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        if isinstance(value, (bytes, bytearray)):
+            return base64.b64encode(value).decode("ascii")
     return str(value)
 
 
@@ -67,7 +72,7 @@ def encode_header_value(value: Any) -> str:
     :param value: The attribute value to encode
     :return: Percent-encoded string suitable for protocol headers
     """
-    return quote(attribute_to_string(value), safe="")
+    return quote(attribute_to_string(value, canonical=False), safe="")
 
 
 def decode_header_value(attr_name: str, value: str) -> Any:

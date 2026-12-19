@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added an opt-in `unescape_header_value` argument to `from_binary`, `from_http`,
   `from_binary_event` and `from_http_event` in the HTTP binding. It removes HTTP quoted-string
   syntax (RFC 9110) from `ce-` header values before percent-decoding. ([#333])
+- Added an opt-in `canonical_attribute_values` argument to `to_binary` and `to_binary_event`
+  in the HTTP, Kafka and RabbitMQ bindings. It writes Boolean attribute values as `true`/`false`
+  and Binary values as Base64 in binary content mode, as the CloudEvents type system defines,
+  instead of `True`/`False` and Python reprs. It will become the default in v3. ([#336])
 
 ### Changed
 
@@ -24,11 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed Kafka binary mode unmarshalling to ignore unrelated binary header values. ([#308])
 - Fixed JSON decoding to treat `null` attribute values as omitted per the CloudEvents specification. ([#309])
-- Fixed binary content mode writing Boolean attribute values as `True`/`False` and
-  Binary values as Python reprs in the HTTP, Kafka and RabbitMQ bindings. They are now
-  written as `true`/`false` and Base64, as the CloudEvents type system defines. This changes
-  what consumers receive. Code that compares these values with `"True"`/`"False"` or parses
-  the `b'...'` form needs to be updated. ([#336])
 - Fixed the `CloudEvent` constructor writing the generated `id`, `time` and `specversion` into
   the `attributes` dict passed by the caller. Events created from the same dict no longer share
   an `id` and `time`. Code that reads these values from that dict needs to use the event instead. ([#344])

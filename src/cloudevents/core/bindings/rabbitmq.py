@@ -59,7 +59,12 @@ class RabbitMQMessage:
     body: bytes
 
 
-def to_binary(event: BaseCloudEvent, event_format: Format) -> RabbitMQMessage:
+def to_binary(
+    event: BaseCloudEvent,
+    event_format: Format,
+    *,
+    canonical_attribute_values: bool = False,
+) -> RabbitMQMessage:
     """
     Convert a CloudEvent to RabbitMQ binary content mode.
 
@@ -83,6 +88,10 @@ def to_binary(event: BaseCloudEvent, event_format: Format) -> RabbitMQMessage:
 
     :param event: The CloudEvent to convert
     :param event_format: Format implementation for data serialization
+    :param canonical_attribute_values: Write Boolean attribute values as ``true``/``false``
+        and Binary values as Base64, as the CloudEvents type system defines. Off by
+        default because earlier releases wrote them with ``str()``, as ``True``/``False``
+        and Python reprs, and consumers may depend on that.
     :return: RabbitMQMessage with CloudEvent attributes as headers
     """
     headers: dict[str, str] = {}
@@ -97,7 +106,9 @@ def to_binary(event: BaseCloudEvent, event_format: Format) -> RabbitMQMessage:
             content_type = str(attr_value)
         else:
             header_name = f"{CE_PREFIX}{attr_name}"
-            headers[header_name] = attribute_to_string(attr_value)
+            headers[header_name] = attribute_to_string(
+                attr_value, canonical=canonical_attribute_values
+            )
 
     data = event.get_data()
     datacontenttype = attributes.get(DATACONTENTTYPE_ATTR)
@@ -284,6 +295,8 @@ def from_rabbitmq(
 def to_binary_event(
     event: BaseCloudEvent,
     event_format: Format | None = None,
+    *,
+    canonical_attribute_values: bool = False,
 ) -> RabbitMQMessage:
     """
     Convenience wrapper for to_binary with JSON format as default.
@@ -300,11 +313,17 @@ def to_binary_event(
 
     :param event: The CloudEvent to convert
     :param event_format: Format implementation (defaults to JSONFormat)
+    :param canonical_attribute_values: Write Boolean attribute values as ``true``/``false``
+        and Binary values as Base64, as the CloudEvents type system defines. Off by
+        default because earlier releases wrote them with ``str()``, as ``True``/``False``
+        and Python reprs, and consumers may depend on that.
     :return: RabbitMQMessage with CloudEvent attributes as headers
     """
     if event_format is None:
         event_format = JSONFormat()
-    return to_binary(event, event_format)
+    return to_binary(
+        event, event_format, canonical_attribute_values=canonical_attribute_values
+    )
 
 
 def from_binary_event(

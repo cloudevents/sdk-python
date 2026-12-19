@@ -37,17 +37,18 @@ _CE_SAFE_CHARS: Final[str] = "".join(
 )
 
 
-def _encode_header_value(value: Any) -> str:
+def _encode_header_value(value: Any, canonical: bool) -> str:
     """
     Encode a CloudEvent attribute value for use in an HTTP header.
 
-    Uses the canonical string form of the value (see ``attribute_to_string``) and
-    applies percent-encoding per the CloudEvents HTTP binding spec (section 3.1.3.2).
+    Converts the value with ``attribute_to_string`` and applies percent-encoding per
+    the CloudEvents HTTP binding spec (section 3.1.3.2).
 
     :param value: The attribute value to encode
+    :param canonical: Use the canonical string form for Boolean and Binary values
     :return: Percent-encoded string suitable for HTTP headers
     """
-    return quote(attribute_to_string(value), safe=_CE_SAFE_CHARS)
+    return quote(attribute_to_string(value, canonical=canonical), safe=_CE_SAFE_CHARS)
 
 
 def _unescape_header_value(value: str) -> str:
@@ -121,7 +122,12 @@ class HTTPMessage:
     body: bytes
 
 
-def to_binary(event: BaseCloudEvent, event_format: Format) -> HTTPMessage:
+def to_binary(
+    event: BaseCloudEvent,
+    event_format: Format,
+    *,
+    canonical_attribute_values: bool = False,
+) -> HTTPMessage:
     """
     Convert a CloudEvent to HTTP binary content mode.
 
@@ -143,6 +149,10 @@ def to_binary(event: BaseCloudEvent, event_format: Format) -> HTTPMessage:
 
     :param event: The CloudEvent to convert
     :param event_format: Format implementation for data serialization
+    :param canonical_attribute_values: Write Boolean attribute values as ``true``/``false``
+        and Binary values as Base64, as the CloudEvents type system defines. Off by
+        default because earlier releases wrote them with ``str()``, as ``True``/``False``
+        and Python reprs, and consumers may depend on that.
     :return: HTTPMessage with ce-prefixed headers and event data as body
     """
     headers: dict[str, str] = {}
@@ -156,7 +166,9 @@ def to_binary(event: BaseCloudEvent, event_format: Format) -> HTTPMessage:
             headers[CONTENT_TYPE_HEADER] = str(attr_value)
         else:
             header_name = f"{CE_PREFIX}{attr_name}"
-            headers[header_name] = _encode_header_value(attr_value)
+            headers[header_name] = _encode_header_value(
+                attr_value, canonical_attribute_values
+            )
 
     data = event.get_data()
     datacontenttype = attributes.get(DATACONTENTTYPE_ATTR)
@@ -355,6 +367,8 @@ def from_http(
 def to_binary_event(
     event: BaseCloudEvent,
     event_format: Format | None = None,
+    *,
+    canonical_attribute_values: bool = False,
 ) -> HTTPMessage:
     """
     Convenience wrapper for to_binary with JSON format as default.
@@ -371,11 +385,17 @@ def to_binary_event(
 
     :param event: The CloudEvent to convert
     :param event_format: Format implementation (defaults to JSONFormat)
+    :param canonical_attribute_values: Write Boolean attribute values as ``true``/``false``
+        and Binary values as Base64, as the CloudEvents type system defines. Off by
+        default because earlier releases wrote them with ``str()``, as ``True``/``False``
+        and Python reprs, and consumers may depend on that.
     :return: HTTPMessage with ce-prefixed headers
     """
     if event_format is None:
         event_format = JSONFormat()
-    return to_binary(event, event_format)
+    return to_binary(
+        event, event_format, canonical_attribute_values=canonical_attribute_values
+    )
 
 
 def from_binary_event(
