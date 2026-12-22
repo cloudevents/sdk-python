@@ -20,12 +20,18 @@ import pytest
 from cloudevents.core.bindings.amqp import (
     AMQPMessage,
     from_amqp,
+    from_amqp_event,
     from_binary,
+    from_binary_event,
     from_structured,
+    from_structured_event,
     to_binary,
+    to_binary_event,
     to_structured,
+    to_structured_event,
 )
 from cloudevents.core.formats.json import JSONFormat
+from cloudevents.core.v03.event import CloudEvent as CloudEventV03
 from cloudevents.core.v1.event import CloudEvent
 
 
@@ -874,3 +880,35 @@ def test_from_binary_colon_prefix_ignores_non_ce_properties() -> None:
     assert event.get_type() == "test"
     assert event.get_extension("customProperty") is None
     assert event.get_extension("anotherProp") is None
+
+
+@pytest.mark.parametrize(
+    ("specversion", "event_class"),
+    [("0.3", CloudEventV03), ("1.0", CloudEvent)],
+)
+def test_event_wrappers_auto_detect_specversion(
+    specversion: str, event_class: type[CloudEvent] | type[CloudEventV03]
+) -> None:
+    """Test that the convenience wrappers return the event version they received"""
+    event = event_class(
+        attributes={
+            "type": "com.example.test",
+            "source": "/test",
+            "id": "123",
+            "specversion": specversion,
+            "datacontenttype": "application/json",
+        },
+        data={"message": "Hello"},
+    )
+    binary_message = to_binary_event(event)
+    structured_message = to_structured_event(event)
+
+    for parsed in (
+        from_binary_event(binary_message),
+        from_amqp_event(binary_message),
+        from_structured_event(structured_message),
+        from_amqp_event(structured_message),
+    ):
+        assert isinstance(parsed, event_class)
+        assert parsed.get_specversion() == specversion
+        assert parsed.get_data() == {"message": "Hello"}

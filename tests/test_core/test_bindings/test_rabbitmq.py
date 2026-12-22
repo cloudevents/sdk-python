@@ -20,12 +20,18 @@ import pytest
 from cloudevents.core.bindings.rabbitmq import (
     RabbitMQMessage,
     from_binary,
+    from_binary_event,
     from_rabbitmq,
+    from_rabbitmq_event,
     from_structured,
+    from_structured_event,
     to_binary,
+    to_binary_event,
     to_structured,
+    to_structured_event,
 )
 from cloudevents.core.formats.json import JSONFormat
+from cloudevents.core.v03.event import CloudEvent as CloudEventV03
 from cloudevents.core.v1.event import CloudEvent
 
 
@@ -789,3 +795,35 @@ def test_empty_headers_structured_mode() -> None:
     event = from_structured(message, JSONFormat(), CloudEvent)
 
     assert event.get_type() == "test"
+
+
+@pytest.mark.parametrize(
+    ("specversion", "event_class"),
+    [("0.3", CloudEventV03), ("1.0", CloudEvent)],
+)
+def test_event_wrappers_auto_detect_specversion(
+    specversion: str, event_class: type[CloudEvent] | type[CloudEventV03]
+) -> None:
+    """Test that the convenience wrappers return the event version they received"""
+    event = event_class(
+        attributes={
+            "type": "com.example.test",
+            "source": "/test",
+            "id": "123",
+            "specversion": specversion,
+            "datacontenttype": "application/json",
+        },
+        data={"message": "Hello"},
+    )
+    binary_message = to_binary_event(event)
+    structured_message = to_structured_event(event)
+
+    for parsed in (
+        from_binary_event(binary_message),
+        from_rabbitmq_event(binary_message),
+        from_structured_event(structured_message),
+        from_rabbitmq_event(structured_message),
+    ):
+        assert isinstance(parsed, event_class)
+        assert parsed.get_specversion() == specversion
+        assert parsed.get_data() == {"message": "Hello"}

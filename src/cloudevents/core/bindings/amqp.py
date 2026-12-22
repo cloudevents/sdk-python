@@ -23,7 +23,6 @@ from cloudevents.core.bindings.common import get_event_factory_for_version
 from cloudevents.core.formats.base import Format
 from cloudevents.core.formats.json import JSONFormat
 from cloudevents.core.spec import SPECVERSION_V1_0
-from cloudevents.core.v1.event import CloudEvent
 
 # AMQP CloudEvents spec allows both cloudEvents_ and cloudEvents: prefixes
 # The underscore variant is preferred for JMS 2.0 compatibility
@@ -378,9 +377,11 @@ def to_binary_event(
 def from_binary_event(
     message: AMQPMessage,
     event_format: Format | None = None,
-) -> CloudEvent:
+) -> BaseCloudEvent:
     """
-    Convenience wrapper for from_binary with JSON format and CloudEvent as defaults.
+    Convenience wrapper for from_binary with JSON format and auto-detection.
+
+    Auto-detects CloudEvents version (v0.3 or v1.0) from application properties.
 
     Example:
         >>> from cloudevents.core.bindings import amqp
@@ -388,11 +389,11 @@ def from_binary_event(
 
     :param message: AMQPMessage to parse
     :param event_format: Format implementation (defaults to JSONFormat)
-    :return: CloudEvent instance
+    :return: CloudEvent instance (v0.3 or v1.0 based on specversion)
     """
     if event_format is None:
         event_format = JSONFormat()
-    return from_binary(message, event_format, CloudEvent)
+    return from_binary(message, event_format, None)
 
 
 def to_structured_event(
@@ -424,9 +425,11 @@ def to_structured_event(
 def from_structured_event(
     message: AMQPMessage,
     event_format: Format | None = None,
-) -> CloudEvent:
+) -> BaseCloudEvent:
     """
-    Convenience wrapper for from_structured with JSON format and CloudEvent as defaults.
+    Convenience wrapper for from_structured with JSON format and auto-detection.
+
+    Auto-detects CloudEvents version (v0.3 or v1.0) from message body.
 
     Example:
         >>> from cloudevents.core.bindings import amqp
@@ -434,20 +437,20 @@ def from_structured_event(
 
     :param message: AMQPMessage to parse
     :param event_format: Format implementation (defaults to JSONFormat)
-    :return: CloudEvent instance
+    :return: CloudEvent instance (v0.3 or v1.0 based on specversion)
     """
     if event_format is None:
         event_format = JSONFormat()
-    return from_structured(message, event_format, CloudEvent)
+    return from_structured(message, event_format, None)
 
 
 def from_amqp_event(
     message: AMQPMessage,
     event_format: Format | None = None,
-) -> CloudEvent:
+) -> BaseCloudEvent:
     """
-    Convenience wrapper for from_amqp with JSON format and CloudEvent as defaults.
-    Auto-detects binary or structured mode.
+    Convenience wrapper for from_amqp with JSON format and auto-detection.
+    Auto-detects binary or structured mode, and CloudEvents version.
 
     Example:
         >>> from cloudevents.core.bindings import amqp
@@ -455,8 +458,8 @@ def from_amqp_event(
 
     :param message: AMQPMessage to parse
     :param event_format: Format implementation (defaults to JSONFormat)
-    :return: CloudEvent instance
+    :return: CloudEvent instance (v0.3 or v1.0 based on specversion)
     """
     if event_format is None:
         event_format = JSONFormat()
-    return from_amqp(message, event_format, CloudEvent)
+    return from_amqp(message, event_format, None)
