@@ -797,7 +797,7 @@ def test_empty_headers_structured_mode() -> None:
     [
         (True, "true"),
         (False, "false"),
-        (b"\x01\x02", "AQI="),
+        (b"\xfb\xff", "+/8="),
         (bytearray(b"\x01\x02"), "AQI="),
         (datetime(2024, 1, 2, 3, 4, 5, tzinfo=timezone.utc), "2024-01-02T03:04:05Z"),
         (7, "7"),
