@@ -1198,3 +1198,53 @@ def test_convenience_with_explicit_format_override() -> None:
 
     assert recovered.get_type() == event.get_type()
     assert recovered.get_data() == event.get_data()
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (True, "true"),
+        (False, "false"),
+        (b"\xfb\xff", "+/8="),
+        (bytearray(b"\x01\x02"), "AQI="),
+        (datetime(2024, 1, 2, 3, 4, 5, tzinfo=timezone.utc), "2024-01-02T03:04:05Z"),
+        (7, "7"),
+    ],
+)
+def test_to_binary_writes_canonical_attribute_strings(
+    value: Any, expected: str
+) -> None:
+    """Boolean and Binary extension values use the CloudEvents string forms"""
+    message = to_binary(
+        create_event({"ext": value}), JSONFormat(), canonical_attribute_values=True
+    )
+
+    assert message.headers["ce-ext"] == expected
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (True, "True"),
+        (False, "False"),
+        (b"\x01\x02", "b'\\x01\\x02'"),
+        (bytearray(b"\x01\x02"), "bytearray(b'\\x01\\x02')"),
+        (datetime(2024, 1, 2, 3, 4, 5, tzinfo=timezone.utc), "2024-01-02T03:04:05Z"),
+        (7, "7"),
+    ],
+)
+def test_to_binary_keeps_str_attribute_values_by_default(
+    value: Any, expected: str
+) -> None:
+    """Without canonical_attribute_values the output stays as in earlier releases"""
+    message = to_binary(create_event({"ext": value}), JSONFormat())
+
+    assert message.headers["ce-ext"] == expected
+
+
+def test_to_binary_event_passes_canonical_attribute_values() -> None:
+    event = create_event({"ext": True})
+
+    assert to_binary_event(event).headers["ce-ext"] == "True"
+    message = to_binary_event(event, canonical_attribute_values=True)
+    assert message.headers["ce-ext"] == "true"

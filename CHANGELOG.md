@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added an opt-in `unescape_header_value` argument to `from_binary`, `from_http`,
   `from_binary_event` and `from_http_event` in the HTTP binding. It removes HTTP quoted-string
   syntax (RFC 9110) from `ce-` header values before percent-decoding. ([#333])
+- Added an opt-in `canonical_attribute_values` argument to `to_binary` and `to_binary_event`
+  in the HTTP, Kafka and RabbitMQ bindings. It writes Boolean attribute values as `true`/`false`
+  and Binary values as Base64 in binary content mode, as the CloudEvents type system defines,
+  instead of `True`/`False` and Python reprs. It will become the default in v3. ([#336])
 
 ### Changed
 
@@ -411,4 +415,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#329]: https://github.com/cloudevents/sdk-python/pull/329
 [#330]: https://github.com/cloudevents/sdk-python/pull/330
 [#333]: https://github.com/cloudevents/sdk-python/pull/333
+[#336]: https://github.com/cloudevents/sdk-python/pull/336
 [#344]: https://github.com/cloudevents/sdk-python/pull/344
