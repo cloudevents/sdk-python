@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clarified `HTTPMessage` mutability in documentation. ([#328])
 - Updated CI GitHub Actions to latest SHA-pinned versions and migrated pinned Ubuntu runners to `ubuntu-26.04`. ([#329])
 - Updated dev dependencies and pre-commit hook versions. ([#330])
+- Widened the type of event data to include lists, numbers and booleans through the new
+  `cloudevents.core.base.CloudEventData` alias. `BaseCloudEvent.get_data()` and
+  `Format.read_data()` now return this wider type, so type-checked code that handles only
+  `dict`, `str`, `bytes` and `None` might need to narrow the result. Custom event factories and
+  `Format` implementations need to accept it. ([#312])
 
 ### Fixed
 

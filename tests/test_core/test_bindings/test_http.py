@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from cloudevents.core.base import CloudEventData
 from cloudevents.core.bindings.http import (
     HTTPMessage,
     from_binary,
@@ -987,9 +988,7 @@ def test_http_structured_with_json_format() -> None:
 def test_custom_event_factory() -> None:
     """Test using custom event factory function"""
 
-    def custom_factory(
-        attributes: dict[str, Any], data: dict[str, Any] | str | bytes | None
-    ) -> CloudEvent:
+    def custom_factory(attributes: dict[str, Any], data: CloudEventData) -> CloudEvent:
         # Custom factory that adds a prefix to the type
         attributes["type"] = f"custom.{attributes.get('type', 'unknown')}"
         return CloudEvent(attributes, data)
