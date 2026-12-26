@@ -19,11 +19,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clarified `HTTPMessage` mutability in documentation. ([#328])
 - Updated CI GitHub Actions to latest SHA-pinned versions and migrated pinned Ubuntu runners to `ubuntu-26.04`. ([#329])
 - Updated dev dependencies and pre-commit hook versions. ([#330])
+- Widened the type of event data to include lists, numbers and booleans through the new
+  `cloudevents.core.base.CloudEventData` alias. `BaseCloudEvent.get_data()` and
+  `Format.read_data()` now return this wider type, so type-checked code that handles only
+  `dict`, `str`, `bytes` and `None` might need to narrow the result. Custom event factories and
+  `Format` implementations need to accept it. ([#312])
 
 ### Fixed
 
 - Fixed Kafka binary mode unmarshalling to ignore unrelated binary header values. ([#308])
 - Fixed JSON decoding to treat `null` attribute values as omitted per the CloudEvents specification. ([#309])
+- Fixed binary content mode producing invalid JSON for list, boolean and other non-dict JSON data (e.g. `['a']` instead of `["a"]`). ([#312])
 - Fixed the `CloudEvent` constructor writing the generated `id`, `time` and `specversion` into
   the `attributes` dict passed by the caller. Events created from the same dict no longer share
   an `id` and `time`. Code that reads these values from that dict needs to use the event instead. ([#344])
@@ -406,6 +412,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#297]: https://github.com/cloudevents/sdk-python/pull/297
 [#308]: https://github.com/cloudevents/sdk-python/pull/308
 [#309]: https://github.com/cloudevents/sdk-python/pull/309
+[#312]: https://github.com/cloudevents/sdk-python/pull/312
 [#321]: https://github.com/cloudevents/sdk-python/pull/321
 [#328]: https://github.com/cloudevents/sdk-python/pull/328
 [#329]: https://github.com/cloudevents/sdk-python/pull/329

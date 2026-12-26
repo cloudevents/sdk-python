@@ -20,7 +20,7 @@ from typing import Any, Final, Pattern
 
 from dateutil.parser import isoparse
 
-from cloudevents.core.base import BaseCloudEvent, EventFactory
+from cloudevents.core.base import BaseCloudEvent, CloudEventData, EventFactory
 from cloudevents.core.formats.base import Format
 from cloudevents.core.spec import SPECVERSION_V0_3, SPECVERSION_V1_0
 
@@ -92,9 +92,7 @@ class JSONFormat(Format):
 
         # Handle data field based on version
         specversion = event_attributes.get("specversion", SPECVERSION_V1_0)
-        event_data: dict[str, Any] | str | bytes | None = event_attributes.pop(
-            "data", None
-        )
+        event_data: CloudEventData = event_attributes.pop("data", None)
 
         # v0.3: Check for datacontentencoding attribute
         if (
@@ -154,7 +152,7 @@ class JSONFormat(Format):
 
     def write_data(
         self,
-        data: dict[str, Any] | str | bytes | None,
+        data: CloudEventData,
         datacontenttype: str | None,
     ) -> bytes:
         """
@@ -163,7 +161,7 @@ class JSONFormat(Format):
         This method is used by HTTP binary content mode to serialize only the event
         data (not the attributes) into the HTTP body.
 
-        :param data: Event data to serialize (dict, str, bytes, or None)
+        :param data: Event data to serialize (any JSON value, bytes, or None)
         :param datacontenttype: Content type of the data
         :return: Serialized data as bytes
         """
@@ -178,26 +176,25 @@ class JSONFormat(Format):
         if isinstance(data, str):
             return data.encode("utf-8")
 
-        # If data is a dict and content type is JSON, serialize as JSON
-        if isinstance(data, dict):
-            content_type = datacontenttype or self.DEFAULT_CONTENT_TYPE
-            if re.match(JSONFormat.JSON_CONTENT_TYPE_PATTERN, content_type):
-                return dumps(data, cls=_JSONEncoderWithDatetime).encode("utf-8")
+        # Any other value (dict, list, number, bool) is serialized as JSON
+        content_type = datacontenttype or self.DEFAULT_CONTENT_TYPE
+        if isinstance(data, dict) and re.match(
+            JSONFormat.JSON_CONTENT_TYPE_PATTERN, content_type
+        ):
+            return dumps(data, cls=_JSONEncoderWithDatetime).encode("utf-8")
 
-            # for other contenttypes we still try to generate a json-decodable string
-            # if not possible, a string representing
-            try:
-                return dumps(data, cls=_JSONEncoderWithDatetime).encode("utf-8")
-            except TypeError:
-                pass
+        # otherwise we still try to generate a json-decodable string
+        # if not possible (e.g. UUID, Decimal, set), a string representing
+        try:
+            return dumps(data, cls=_JSONEncoderWithDatetime).encode("utf-8")
+        except TypeError:
+            pass
 
         # according to the spec, we return an encoded string per default
         # careful: the result is not json-decodable as the dict keys are single-quoted
         return str(data).encode("utf-8")
 
-    def read_data(
-        self, body: bytes, datacontenttype: str | None
-    ) -> dict[str, Any] | str | bytes | None:
+    def read_data(self, body: bytes, datacontenttype: str | None) -> CloudEventData:
         """
         Deserialize data payload from HTTP binary mode body.
 
@@ -206,7 +203,7 @@ class JSONFormat(Format):
 
         :param body: HTTP body as bytes
         :param datacontenttype: Content type of the data
-        :return: Deserialized data (dict for JSON, str for text, bytes for binary)
+        :return: Deserialized data (the parsed value for JSON, str for text, bytes for binary)
         """
         if not body or len(body) == 0:
             return None
@@ -216,7 +213,7 @@ class JSONFormat(Format):
         if re.match(JSONFormat.JSON_CONTENT_TYPE_PATTERN, content_type):
             try:
                 decoded = body.decode("utf-8")
-                parsed: dict[str, Any] = loads(decoded)
+                parsed: CloudEventData = loads(decoded)
                 return parsed
             except (ValueError, UnicodeDecodeError):
                 # If JSON parsing fails, fall through to other handling
