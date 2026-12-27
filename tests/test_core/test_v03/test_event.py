@@ -491,6 +491,19 @@ def test_default_id_is_unique() -> None:
     assert event1.get_id() != event2.get_id()
 
 
+def test_attributes_dict_is_not_modified() -> None:
+    attributes = {"source": "/", "type": "test"}
+
+    first = CloudEvent(attributes=attributes)
+    second = CloudEvent(attributes=attributes)
+
+    assert attributes == {"source": "/", "type": "test"}
+    assert first.get_id() != second.get_id()
+
+    attributes["type"] = "changed"
+    assert first.get_type() == "test"
+
+
 def test_default_time() -> None:
     before = datetime.now(tz=timezone.utc)
     event = CloudEvent(
