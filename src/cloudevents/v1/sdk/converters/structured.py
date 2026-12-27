@@ -34,7 +34,7 @@ class JSONHTTPCloudEventConverter(base.Converter):
             headers = {}
         return (
             isinstance(content_type, str)
-            and content_type.startswith(self.MIME_TYPE)
+            and content_type.split(";", 1)[0].strip().lower() == self.MIME_TYPE
             or not has_binary_headers(headers)
         )
 

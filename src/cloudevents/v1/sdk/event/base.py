@@ -256,7 +256,7 @@ class BaseEvent(EventGetterSetter):
         data_unmarshaller: types.UnmarshallerType,
     ) -> None:
         required_binary_fields = {f"ce-{field}" for field in self._ce_required_fields}
-        missing_fields = required_binary_fields - headers.keys()
+        missing_fields = required_binary_fields - {k.lower() for k in headers}
 
         if len(missing_fields) > 0:
             raise cloud_exceptions.MissingRequiredFields(
