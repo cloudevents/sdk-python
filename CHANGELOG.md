@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added an opt-in `unescape_header_value` argument to `from_binary`, `from_http`,
   `from_binary_event` and `from_http_event` in the HTTP binding. It removes HTTP quoted-string
   syntax (RFC 9110) from `ce-` header values before percent-decoding. ([#333])
+- Added GitHub releases, published after each PyPI release with notes from this changelog
+  and the built distributions. ([#353])
 
 ### Changed
 
@@ -419,3 +421,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#330]: https://github.com/cloudevents/sdk-python/pull/330
 [#333]: https://github.com/cloudevents/sdk-python/pull/333
 [#344]: https://github.com/cloudevents/sdk-python/pull/344
+[#353]: https://github.com/cloudevents/sdk-python/pull/353
