@@ -13,11 +13,18 @@
 #    under the License.
 
 from datetime import datetime
-from typing import Any, Callable, Protocol
+from typing import Any, Callable, Protocol, TypeAlias
 
-EventFactory = Callable[
-    [dict[str, Any], dict[str, Any] | str | bytes | None], "BaseCloudEvent"
-]
+CloudEventData: TypeAlias = (
+    dict[str, Any] | list[Any] | str | bytes | int | float | bool | None
+)
+"""
+Type alias for the data payload of a CloudEvent.
+
+Covers binary data, text and every value that JSON can represent.
+"""
+
+EventFactory = Callable[[dict[str, Any], CloudEventData], "BaseCloudEvent"]
 """
 Type alias for a callable that creates a BaseCloudEvent from attributes and data.
 
@@ -42,7 +49,7 @@ class BaseCloudEvent(Protocol):
     def __init__(
         self,
         attributes: dict[str, Any],
-        data: dict[str, Any] | str | bytes | None = None,
+        data: CloudEventData = None,
     ) -> None:
         """
         Create a new CloudEvent instance.
@@ -128,7 +135,7 @@ class BaseCloudEvent(Protocol):
         """
         ...
 
-    def get_data(self) -> dict[str, Any] | str | bytes | None:
+    def get_data(self) -> CloudEventData:
         """
         Retrieve data of the event.
 

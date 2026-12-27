@@ -285,7 +285,7 @@ event = from_http(headers, body, data_unmarshaller=yaml.safe_load)
 
 ```python
 from cloudevents.core.formats.base import Format
-from cloudevents.core.base import BaseCloudEvent, EventFactory
+from cloudevents.core.base import BaseCloudEvent, CloudEventData, EventFactory
 
 
 class YAMLFormat:
@@ -305,7 +305,7 @@ class YAMLFormat:
 
     def write_data(
         self,
-        data: dict | str | bytes | None,
+        data: CloudEventData,
         datacontenttype: str | None,
     ) -> bytes: ...  # Serialize just the data payload
 
@@ -313,7 +313,7 @@ class YAMLFormat:
         self,
         body: bytes,
         datacontenttype: str | None,
-    ) -> dict | str | bytes | None: ...  # Deserialize just the data payload
+    ) -> CloudEventData: ...  # Deserialize just the data payload
 
     def get_content_type(self) -> str:
         return "application/cloudevents+yaml"
