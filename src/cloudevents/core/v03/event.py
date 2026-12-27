@@ -18,7 +18,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any, Final
 
-from cloudevents.core.base import BaseCloudEvent
+from cloudevents.core.base import BaseCloudEvent, CloudEventData
 from cloudevents.core.exceptions import (
     BaseCloudEventException,
     CloudEventValidationError,
@@ -50,7 +50,7 @@ class CloudEvent(BaseCloudEvent):
     def __init__(
         self,
         attributes: dict[str, Any],
-        data: dict[str, Any] | str | bytes | None = None,
+        data: CloudEventData = None,
     ) -> None:
         """
         :param attributes: The attributes of the CloudEvent instance.
@@ -60,6 +60,8 @@ class CloudEvent(BaseCloudEvent):
         :raises CloudEventValidationError: If any of the required attributes
             are missing or have invalid values.
         """
+        # Copy so that the generated defaults don't end up in the caller's dict.
+        attributes = dict(attributes)
         if "specversion" not in attributes:
             attributes["specversion"] = SPECVERSION_V0_3
         if "id" not in attributes:
@@ -69,7 +71,7 @@ class CloudEvent(BaseCloudEvent):
 
         self._validate_attribute(attributes=attributes)
         self._attributes: dict[str, Any] = attributes
-        self._data: dict[str, Any] | str | bytes | None = data
+        self._data: CloudEventData = data
 
     @staticmethod
     def _validate_attribute(attributes: dict[str, Any]) -> None:
@@ -316,7 +318,7 @@ class CloudEvent(BaseCloudEvent):
     def get_extension(self, extension_name: str) -> Any:
         return self._attributes.get(extension_name)
 
-    def get_data(self) -> dict[str, Any] | str | bytes | None:
+    def get_data(self) -> CloudEventData:
         return self._data
 
     def get_attributes(self) -> dict[str, Any]:
