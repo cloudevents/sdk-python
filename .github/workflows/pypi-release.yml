@@ -42,6 +42,7 @@ jobs:
     needs: [ build_dist ]
     outputs:
       release_needed: ${{ steps.release_check.outputs.release_needed }}
+      version: ${{ steps.release_check.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +57,12 @@ jobs:
           else
             echo "release_needed=true" >> "$GITHUB_OUTPUT"
           fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Check changelog
+        if: steps.release_check.outputs.release_needed == 'true'
+        env:
+          VERSION: ${{ steps.release_check.outputs.version }}
+        run: python3 scripts/release_notes.py "$VERSION" --output "$RUNNER_TEMP/notes.md"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.release_check.outputs.release_needed == 'true'
         with:
@@ -87,3 +94,34 @@ jobs:
         with:
           repo-token: "${{ secrets.GITHUB_TOKEN }}"
           tag: ${{ steps.version.outputs.version }}
+  github_release:
+    name: Publish GitHub release
+    runs-on: ubuntu-26.04
+    needs: [ publish, tag ]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: artifact
+          path: dist
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          python3 scripts/release_notes.py "$VERSION" --output "$RUNNER_TEMP/notes.md"
+          flags=()
+          # Pre-releases have a letter in the version, e.g. 2.0.0-alpha6
+          if [[ "$VERSION" =~ [a-z] ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$VERSION" dist/* \
+            --verify-tag \
+            --title "$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            "${flags[@]}"
