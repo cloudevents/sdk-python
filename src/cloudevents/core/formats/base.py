@@ -13,9 +13,9 @@
 #    under the License.
 
 from collections.abc import Sequence
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
-from cloudevents.core.base import BaseCloudEvent, EventFactory
+from cloudevents.core.base import BaseCloudEvent, CloudEventData, EventFactory
 
 
 class Format(Protocol):
@@ -38,7 +38,7 @@ class Format(Protocol):
 
         :param event_factory: A factory function that creates CloudEvent instances from
             attributes and data. The factory should accept a dictionary of attributes and
-            optional event data (dict, str, or bytes).
+            optional event data (see ``CloudEventData``).
             If None, the format implementation should auto-detect the version from the data.
         :param data: The serialized CloudEvent data as a string or bytes.
         :return: A CloudEvent instance constructed from the deserialized data.
@@ -58,27 +58,25 @@ class Format(Protocol):
 
     def write_data(
         self,
-        data: dict[str, Any] | str | bytes | None,
+        data: CloudEventData,
         datacontenttype: str | None,
     ) -> bytes:
         """
         Serialize just the data payload for protocol bindings (e.g., HTTP binary mode).
 
-        :param data: Event data to serialize (dict, str, bytes, or None)
+        :param data: Event data to serialize (any JSON value, bytes, or None)
         :param datacontenttype: Content type of the data
         :return: Serialized data as bytes
         """
         ...
 
-    def read_data(
-        self, body: bytes, datacontenttype: str | None
-    ) -> dict[str, Any] | str | bytes | None:
+    def read_data(self, body: bytes, datacontenttype: str | None) -> CloudEventData:
         """
         Deserialize data payload from protocol bindings (e.g., HTTP binary mode).
 
         :param body: HTTP body as bytes
         :param datacontenttype: Content type of the data
-        :return: Deserialized data (dict for JSON, str for text, bytes for binary)
+        :return: Deserialized data (the parsed value for JSON, str for text, bytes for binary)
         """
         ...
 
