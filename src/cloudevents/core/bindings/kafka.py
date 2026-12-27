@@ -67,6 +67,24 @@ def _default_key_mapper(event: BaseCloudEvent) -> str | bytes | None:
     return value if value is None or isinstance(value, (str, bytes)) else str(value)
 
 
+def _decode_key(key: str | bytes) -> str | bytes:
+    """
+    Decode a Kafka message key for the partitionkey extension attribute.
+
+    Kafka keys can be any bytes (an Avro key or a UUID, for example), so a key
+    that isn't valid UTF-8 is kept as bytes.
+
+    :param key: The Kafka message key
+    :return: The key as text, or the original bytes if they are not UTF-8
+    """
+    if isinstance(key, str):
+        return key
+    try:
+        return key.decode("utf-8")
+    except UnicodeDecodeError:
+        return key
+
+
 def to_binary(
     event: BaseCloudEvent,
     event_format: Format,
@@ -179,12 +197,7 @@ def from_binary(
 
     # If message has a key, add it as partitionkey extension attribute
     if message.key is not None:
-        key_value = (
-            message.key.decode("utf-8")
-            if isinstance(message.key, bytes)
-            else message.key
-        )
-        attributes[PARTITIONKEY_ATTR] = key_value
+        attributes[PARTITIONKEY_ATTR] = _decode_key(message.key)
 
     # Auto-detect version if factory not provided
     if event_factory is None:
@@ -282,13 +295,8 @@ def from_structured(
     # If message has a key, we need to add it as partitionkey extension attribute
     # Since the event is already created, we need to reconstruct it with the additional attribute
     if message.key is not None:
-        key_value = (
-            message.key.decode("utf-8")
-            if isinstance(message.key, bytes)
-            else message.key
-        )
         attributes = event.get_attributes()
-        attributes[PARTITIONKEY_ATTR] = key_value
+        attributes[PARTITIONKEY_ATTR] = _decode_key(message.key)
         data = event.get_data()
 
         event = type(event)(attributes, data)

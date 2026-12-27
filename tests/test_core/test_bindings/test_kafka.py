@@ -12,6 +12,7 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 
@@ -570,6 +571,20 @@ def test_from_kafka_structured_with_partitionkey() -> None:
     event = from_kafka(message, JSONFormat(), CloudEvent)
 
     assert event.get_extension("partitionkey") == "user-666"
+
+
+@pytest.mark.parametrize("to_kafka", [to_binary, to_structured])
+def test_from_kafka_keeps_non_utf8_key_as_bytes(
+    to_kafka: Callable[..., KafkaMessage],
+) -> None:
+    """Test that a key that isn't text, such as a UUID, is kept as it is"""
+    key = bytes.fromhex("a3bb189e8bf944888a8d0fd1a8f1b4c2")
+    message = to_kafka(create_event(), JSONFormat(), key_mapper=lambda _: key)
+
+    event = from_kafka(message, JSONFormat())
+
+    assert event.get_extension("partitionkey") == key
+    assert to_binary(event, JSONFormat()).key == key
 
 
 def test_empty_headers() -> None:
