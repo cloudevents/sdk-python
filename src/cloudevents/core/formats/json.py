@@ -14,6 +14,7 @@
 
 import base64
 import re
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from json import JSONEncoder, dumps, loads
 from typing import Any, Final, Pattern
@@ -25,6 +26,15 @@ from cloudevents.core.formats.base import Format
 from cloudevents.core.spec import SPECVERSION_V0_3, SPECVERSION_V1_0
 
 
+def _format_datetime(value: datetime) -> str:
+    dt = value.isoformat()
+    # 'Z' denotes a UTC offset of 00:00 see
+    # https://www.rfc-editor.org/rfc/rfc3339#section-2
+    if dt.endswith("+00:00"):
+        return dt.removesuffix("+00:00") + "Z"
+    return dt
+
+
 class _JSONEncoderWithDatetime(JSONEncoder):
     """
     Custom JSON encoder to handle datetime objects in the format required by the CloudEvents spec.
@@ -32,12 +42,7 @@ class _JSONEncoderWithDatetime(JSONEncoder):
 
     def default(self, obj: Any) -> Any:
         if isinstance(obj, datetime):
-            dt = obj.isoformat()
-            # 'Z' denotes a UTC offset of 00:00 see
-            # https://www.rfc-editor.org/rfc/rfc3339#section-2
-            if dt.endswith("+00:00"):
-                dt = dt.removesuffix("+00:00") + "Z"
-            return dt
+            return _format_datetime(obj)
 
         return super().default(obj)
 
@@ -48,6 +53,39 @@ class JSONFormat(Format):
     JSON_CONTENT_TYPE_PATTERN: Pattern[str] = re.compile(
         r"^(application|text)/([a-zA-Z0-9\-\.]+\+)?json(;.*)?$"
     )
+
+    def __init__(
+        self,
+        *,
+        dumps_func: Callable[[Any], str | bytes] | None = None,
+        loads_func: Callable[[str], Any] | None = None,
+        dumps_kwargs: Mapping[str, Any] | None = None,
+    ) -> None:
+        """
+        Initialize a JSONFormat instance with optional custom serialization behavior.
+
+        :param dumps_func: Custom JSON serializer callable returning ``str`` or ``bytes``.
+                           Mutually exclusive with ``dumps_kwargs``.
+        :param loads_func: Custom JSON deserializer callable accepting ``str``.
+        :param dumps_kwargs: Additional keyword arguments forwarded to :func:`json.dumps`
+                             (for example ``{"ensure_ascii": False}``). ``cls`` defaults to
+                             the built-in RFC 3339 datetime encoder unless overridden.
+        """
+        if dumps_func is not None and dumps_kwargs is not None:
+            raise ValueError("Cannot specify both 'dumps_func' and 'dumps_kwargs'.")
+
+        self._dumps_func = dumps_func
+        self._loads_func: Callable[[str], Any] = loads_func or loads
+        self._dumps_kwargs: dict[str, Any] = dict(dumps_kwargs) if dumps_kwargs else {}
+        self._dumps_kwargs.setdefault("cls", _JSONEncoderWithDatetime)
+
+    def _serialize(self, obj: Any) -> bytes:
+        if self._dumps_func is not None:
+            serialized = self._dumps_func(obj)
+            if isinstance(serialized, bytes):
+                return serialized
+            return serialized.encode("utf-8")
+        return dumps(obj, **self._dumps_kwargs).encode("utf-8")
 
     def read(
         self,
@@ -76,7 +114,7 @@ class JSONFormat(Format):
         # Only filter the envelope; null values inside data are payload content.
         event_attributes = {
             key: value
-            for key, value in loads(decoded_data).items()
+            for key, value in self._loads_func(decoded_data).items()
             if value is not None
         }
 
@@ -125,6 +163,8 @@ class JSONFormat(Format):
         """
         event_data = event.get_data()
         event_dict: dict[str, Any] = dict(event.get_attributes())
+        if isinstance(event_dict.get("time"), datetime):
+            event_dict["time"] = _format_datetime(event_dict["time"])
         specversion = event_dict.get("specversion", SPECVERSION_V1_0)
 
         if event_data is not None:
@@ -148,7 +188,7 @@ class JSONFormat(Format):
                 else:
                     event_dict["data"] = str(event_data)
 
-        return dumps(event_dict, cls=_JSONEncoderWithDatetime).encode("utf-8")
+        return self._serialize(event_dict)
 
     def write_data(
         self,
@@ -181,12 +221,12 @@ class JSONFormat(Format):
         if isinstance(data, dict) and re.match(
             JSONFormat.JSON_CONTENT_TYPE_PATTERN, content_type
         ):
-            return dumps(data, cls=_JSONEncoderWithDatetime).encode("utf-8")
+            return self._serialize(data)
 
         # otherwise we still try to generate a json-decodable string
         # if not possible (e.g. UUID, Decimal, set), a string representing
         try:
-            return dumps(data, cls=_JSONEncoderWithDatetime).encode("utf-8")
+            return self._serialize(data)
         except TypeError:
             pass
 
@@ -213,7 +253,7 @@ class JSONFormat(Format):
         if re.match(JSONFormat.JSON_CONTENT_TYPE_PATTERN, content_type):
             try:
                 decoded = body.decode("utf-8")
-                parsed: CloudEventData = loads(decoded)
+                parsed: CloudEventData = self._loads_func(decoded)
                 return parsed
             except (ValueError, UnicodeDecodeError):
                 # If JSON parsing fails, fall through to other handling

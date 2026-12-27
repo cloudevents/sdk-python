@@ -21,7 +21,12 @@ from uuid import UUID
 import pytest
 
 from cloudevents.core.base import BaseCloudEvent, CloudEventData, EventFactory
-from cloudevents.core.bindings.http import from_binary, to_binary
+from cloudevents.core.bindings.http import (
+    from_binary,
+    from_structured,
+    to_binary,
+    to_structured,
+)
 from cloudevents.core.formats.json import JSONFormat
 from cloudevents.core.v03.event import CloudEvent as CloudEventV03
 from cloudevents.core.v1.event import CloudEvent
@@ -442,3 +447,78 @@ def test_read_null_attributes_are_not_passed_to_custom_factory() -> None:
     assert "subject" not in received
     assert "extension" not in received
     assert event.get_data() is None
+
+
+def test_write_and_write_data_with_ensure_ascii_false() -> None:
+    user_kwargs = {"ensure_ascii": False}
+    formatter = JSONFormat(dumps_kwargs=user_kwargs)
+    assert "cls" not in user_kwargs
+
+    event = CloudEvent(
+        attributes={
+            "id": "123",
+            "source": "/source",
+            "type": "com.example.unicode",
+            "specversion": "1.0",
+            "subject": "café",
+            "time": datetime(2023, 10, 25, 17, 9, 19, 736166, tzinfo=timezone.utc),
+        },
+        data={"name": "Øü"},
+    )
+
+    structured = formatter.write(event).decode("utf-8")
+    assert '"name": "Øü"' in structured
+    assert '"subject": "café"' in structured
+    assert '"time": "2023-10-25T17:09:19.736166Z"' in structured
+    assert "\\u00d8" not in structured
+
+    binary_body = formatter.write_data({"name": "Øü"}, "application/json").decode(
+        "utf-8"
+    )
+    assert '"name": "Øü"' in binary_body
+    assert "\\u00d8" not in binary_body
+
+    msg = to_structured(event, formatter)
+    assert "Øü".encode("utf-8") in msg.body
+    round_tripped = from_structured(msg, formatter, CloudEvent)
+    assert round_tripped.get_data() == {"name": "Øü"}
+    assert round_tripped.get_subject() == "café"
+
+
+def test_custom_dumps_and_loads_funcs() -> None:
+    calls: list[str] = []
+
+    def custom_dumps(obj: Any) -> bytes:
+        calls.append("dumps")
+        return dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+    def custom_loads(raw: str) -> Any:
+        calls.append("loads")
+        return loads(raw)
+
+    formatter = JSONFormat(dumps_func=custom_dumps, loads_func=custom_loads)
+    event = CloudEvent(
+        attributes={
+            "id": "1",
+            "source": "/s",
+            "type": "t",
+            "specversion": "1.0",
+        },
+        data={"city": "München"},
+    )
+    raw = formatter.write(event)
+    assert b'"city":"M\xc3\xbcnchen"' in raw
+    parsed = formatter.read(CloudEvent, raw)
+    assert parsed.get_data() == {"city": "München"}
+    assert calls == ["dumps", "loads"]
+
+    calls.clear()
+    binary_data = formatter.write_data({"city": "München"}, "application/json")
+    assert binary_data == '{"city":"München"}'.encode("utf-8")
+    assert formatter.read_data(binary_data, "application/json") == {"city": "München"}
+    assert calls == ["dumps", "loads"]
+
+
+def test_json_format_rejects_both_dumps_func_and_dumps_kwargs() -> None:
+    with pytest.raises(ValueError, match="Cannot specify both"):
+        JSONFormat(dumps_func=dumps, dumps_kwargs={"ensure_ascii": False})
