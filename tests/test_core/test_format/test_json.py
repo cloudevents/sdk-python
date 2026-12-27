@@ -256,6 +256,9 @@ def test_write_cloud_event_with_different_json_content_types() -> None:
         ("application/vnd.api+json", {"key": "value"}),
         ("text/json", {"key": "value"}),
         ("application/json; charset=utf-8", {"key": "value"}),
+        ("Application/vnd.api+JSON; profile=Example", {"key": "value"}),
+        ("application/json ; charset=utf-8", {"key": "value"}),
+        ("Application/JSON\t; charset=utf-8", {"key": "value"}),
     ]
 
     for content_type, data in test_cases:
@@ -268,9 +271,10 @@ def test_write_cloud_event_with_different_json_content_types() -> None:
         }
         event = CloudEvent(attributes=attributes, data=data)
         formatter = JSONFormat()
-        result = formatter.write(event)
+        result = loads(formatter.write(event))
 
-        assert b'"data": {"key": "value"}' in result
+        assert result["data"] == data
+        assert result["datacontenttype"] == content_type
 
 
 def test_read_cloud_event_with_string_data() -> None:
@@ -394,7 +398,10 @@ def test_non_dict_json_value_binary_round_trip(
     assert parsed_data == data
 
 
-@pytest.mark.parametrize("content_type", [None, "application/json"])
+@pytest.mark.parametrize(
+    "content_type",
+    [None, "application/json", "Application/JSON", "application/json ; charset=utf-8"],
+)
 def test_read_data_json_body(content_type: str) -> None:
     formatter = JSONFormat()
     body = b'{"key": "value"}'

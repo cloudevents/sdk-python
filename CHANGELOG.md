@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed Kafka binary mode unmarshalling to ignore unrelated binary header values. ([#308])
 - Fixed JSON decoding to treat `null` attribute values as omitted per the CloudEvents specification. ([#309])
 - Fixed binary content mode producing invalid JSON for list, boolean and other non-dict JSON data (e.g. `['a']` instead of `["a"]`). ([#312])
+- Fixed JSON media type detection for mixed case and spaces or tabs before `;`. ([#341])
+  Binary reads now return parsed JSON instead of a string. If you previously called `json.loads(event.get_data())`, use `event.get_data()` directly.
+  Structured writes now emit JSON values instead of their string representations and raise `TypeError` for data that cannot be JSON-encoded.
 - Fixed the `CloudEvent` constructor writing the generated `id`, `time` and `specversion` into
   the `attributes` dict passed by the caller. Events created from the same dict no longer share
   an `id` and `time`. Code that reads these values from that dict needs to use the event instead. ([#344])
@@ -418,4 +421,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#329]: https://github.com/cloudevents/sdk-python/pull/329
 [#330]: https://github.com/cloudevents/sdk-python/pull/330
 [#333]: https://github.com/cloudevents/sdk-python/pull/333
+[#341]: https://github.com/cloudevents/sdk-python/pull/341
 [#344]: https://github.com/cloudevents/sdk-python/pull/344
