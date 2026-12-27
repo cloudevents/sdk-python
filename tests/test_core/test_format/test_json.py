@@ -450,9 +450,7 @@ def test_read_null_attributes_are_not_passed_to_custom_factory() -> None:
 
 
 def test_write_and_write_data_with_ensure_ascii_false() -> None:
-    user_kwargs = {"ensure_ascii": False}
-    formatter = JSONFormat(dumps_kwargs=user_kwargs)
-    assert "cls" not in user_kwargs
+    formatter = JSONFormat(ensure_ascii=False)
 
     event = CloudEvent(
         attributes={
@@ -485,29 +483,32 @@ def test_write_and_write_data_with_ensure_ascii_false() -> None:
     assert round_tripped.get_subject() == "café"
 
 
-def test_custom_dumps_and_loads_funcs() -> None:
+def test_subclass_overrides_dumps_and_loads_hooks() -> None:
     calls: list[str] = []
 
-    def custom_dumps(obj: Any) -> bytes:
-        calls.append("dumps")
-        return dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    class CompactBytesJSONFormat(JSONFormat):
+        def _dumps(self, obj: Any) -> bytes:
+            calls.append("dumps")
+            return dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
-    def custom_loads(raw: str) -> Any:
-        calls.append("loads")
-        return loads(raw)
+        def _loads(self, data: str) -> Any:
+            calls.append("loads")
+            return loads(data)
 
-    formatter = JSONFormat(dumps_func=custom_dumps, loads_func=custom_loads)
+    formatter = CompactBytesJSONFormat()
     event = CloudEvent(
         attributes={
             "id": "1",
             "source": "/s",
             "type": "t",
             "specversion": "1.0",
+            "time": datetime(2023, 10, 25, 17, 9, 19, 736166, tzinfo=timezone.utc),
         },
         data={"city": "München"},
     )
     raw = formatter.write(event)
     assert b'"city":"M\xc3\xbcnchen"' in raw
+    assert b'"time":"2023-10-25T17:09:19.736166Z"' in raw
     parsed = formatter.read(CloudEvent, raw)
     assert parsed.get_data() == {"city": "München"}
     assert calls == ["dumps", "loads"]
@@ -517,8 +518,3 @@ def test_custom_dumps_and_loads_funcs() -> None:
     assert binary_data == '{"city":"München"}'.encode("utf-8")
     assert formatter.read_data(binary_data, "application/json") == {"city": "München"}
     assert calls == ["dumps", "loads"]
-
-
-def test_json_format_rejects_both_dumps_func_and_dumps_kwargs() -> None:
-    with pytest.raises(ValueError, match="Cannot specify both"):
-        JSONFormat(dumps_func=dumps, dumps_kwargs={"ensure_ascii": False})

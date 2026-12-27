@@ -14,7 +14,6 @@
 
 import base64
 import re
-from collections.abc import Callable, Mapping
 from datetime import datetime
 from json import JSONEncoder, dumps, loads
 from typing import Any, Final, Pattern
@@ -54,38 +53,42 @@ class JSONFormat(Format):
         r"^(application|text)/([a-zA-Z0-9\-\.]+\+)?json(;.*)?$"
     )
 
-    def __init__(
-        self,
-        *,
-        dumps_func: Callable[[Any], str | bytes] | None = None,
-        loads_func: Callable[[str], Any] | None = None,
-        dumps_kwargs: Mapping[str, Any] | None = None,
-    ) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """
-        Initialize a JSONFormat instance with optional custom serialization behavior.
+        Initialize a JSONFormat instance.
 
-        :param dumps_func: Custom JSON serializer callable returning ``str`` or ``bytes``.
-                           Mutually exclusive with ``dumps_kwargs``.
-        :param loads_func: Custom JSON deserializer callable accepting ``str``.
-        :param dumps_kwargs: Additional keyword arguments forwarded to :func:`json.dumps`
-                             (for example ``{"ensure_ascii": False}``). ``cls`` defaults to
-                             the built-in RFC 3339 datetime encoder unless overridden.
+        Optional positional and keyword arguments are forwarded to :func:`json.dumps`
+        by the default :meth:`_dumps` hook (with ``cls`` defaulting to the built-in
+        RFC 3339 datetime encoder unless overridden). Subclasses that override
+        :meth:`_dumps` and :meth:`_loads` can customize serialization or plug in
+        alternative JSON libraries without overriding ``read`` or ``write``.
         """
-        if dumps_func is not None and dumps_kwargs is not None:
-            raise ValueError("Cannot specify both 'dumps_func' and 'dumps_kwargs'.")
-
-        self._dumps_func = dumps_func
-        self._loads_func: Callable[[str], Any] = loads_func or loads
-        self._dumps_kwargs: dict[str, Any] = dict(dumps_kwargs) if dumps_kwargs else {}
+        self._dumps_args = args
+        self._dumps_kwargs: dict[str, Any] = dict(kwargs)
         self._dumps_kwargs.setdefault("cls", _JSONEncoderWithDatetime)
 
+    def _dumps(self, obj: Any) -> str | bytes:
+        """
+        Serialize a Python object to a JSON ``str`` or UTF-8 ``bytes``.
+
+        Override in subclasses to customize JSON encoding options or use an
+        alternative serializer (such as ``orjson`` or ``ujson``).
+        """
+        return dumps(obj, *self._dumps_args, **self._dumps_kwargs)
+
+    def _loads(self, data: str) -> Any:
+        """
+        Deserialize a JSON string into a Python object.
+
+        Override in subclasses to use a custom JSON decoder.
+        """
+        return loads(data)
+
     def _serialize(self, obj: Any) -> bytes:
-        if self._dumps_func is not None:
-            serialized = self._dumps_func(obj)
-            if isinstance(serialized, bytes):
-                return serialized
-            return serialized.encode("utf-8")
-        return dumps(obj, **self._dumps_kwargs).encode("utf-8")
+        serialized = self._dumps(obj)
+        if isinstance(serialized, bytes):
+            return serialized
+        return serialized.encode("utf-8")
 
     def read(
         self,
@@ -114,7 +117,7 @@ class JSONFormat(Format):
         # Only filter the envelope; null values inside data are payload content.
         event_attributes = {
             key: value
-            for key, value in self._loads_func(decoded_data).items()
+            for key, value in self._loads(decoded_data).items()
             if value is not None
         }
 
@@ -253,7 +256,7 @@ class JSONFormat(Format):
         if re.match(JSONFormat.JSON_CONTENT_TYPE_PATTERN, content_type):
             try:
                 decoded = body.decode("utf-8")
-                parsed: CloudEventData = self._loads_func(decoded)
+                parsed: CloudEventData = self._loads(decoded)
                 return parsed
             except (ValueError, UnicodeDecodeError):
                 # If JSON parsing fails, fall through to other handling
