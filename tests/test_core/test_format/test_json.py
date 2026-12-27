@@ -13,13 +13,17 @@
 #    under the License.
 
 from datetime import datetime, timezone
+from decimal import Decimal
 from json import dumps, loads
 from typing import Any
+from uuid import UUID
 
 import pytest
 
-from cloudevents.core.base import BaseCloudEvent, EventFactory
+from cloudevents.core.base import BaseCloudEvent, CloudEventData, EventFactory
+from cloudevents.core.bindings.http import from_binary, to_binary
 from cloudevents.core.formats.json import JSONFormat
+from cloudevents.core.v03.event import CloudEvent as CloudEventV03
 from cloudevents.core.v1.event import CloudEvent
 
 
@@ -339,6 +343,55 @@ def test_write_data_dict(content_type: str) -> None:
 
     assert isinstance(result, bytes)
     assert loads(result) == data
+
+
+@pytest.mark.parametrize(
+    "content_type", [None, "application/json", "application/octet-stream"]
+)
+@pytest.mark.parametrize("data", [["a", {"b": None}], True, 1.5])
+def test_write_data_non_dict_json_value(
+    content_type: str | None, data: CloudEventData
+) -> None:
+    formatter = JSONFormat()
+    result = formatter.write_data(data, datacontenttype=content_type)
+
+    assert isinstance(result, bytes)
+    assert loads(result) == data
+
+
+@pytest.mark.parametrize(
+    "content_type", [None, "application/json", "application/octet-stream"]
+)
+@pytest.mark.parametrize("data", [UUID(int=1), Decimal("1.5"), {"a"}])
+def test_write_data_non_json_encodable_value(
+    content_type: str | None, data: CloudEventData
+) -> None:
+    formatter = JSONFormat()
+    result = formatter.write_data(data, datacontenttype=content_type)
+
+    assert result == str(data).encode("utf-8")
+
+
+@pytest.mark.parametrize("event_class", [CloudEvent, CloudEventV03])
+@pytest.mark.parametrize("data", [["a", {"b": None}], True, 1, 1.5])
+def test_non_dict_json_value_binary_round_trip(
+    event_class: EventFactory, data: CloudEventData
+) -> None:
+    event = event_class(
+        {
+            "type": "com.example.test",
+            "source": "/test",
+            "datacontenttype": "application/json",
+        },
+        data,
+    )
+
+    message = to_binary(event, JSONFormat())
+    parsed_data: CloudEventData = from_binary(
+        message, JSONFormat(), event_class
+    ).get_data()
+
+    assert parsed_data == data
 
 
 @pytest.mark.parametrize("content_type", [None, "application/json"])
