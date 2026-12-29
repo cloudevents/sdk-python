@@ -491,6 +491,21 @@ def test_default_id_is_unique() -> None:
     assert event1.get_id() != event2.get_id()
 
 
+def test_get_attributes_returns_a_copy() -> None:
+    event = CloudEvent(attributes={"id": "original", "source": "/", "type": "test"})
+    expected = event.get_attributes().copy()
+
+    attributes = event.get_attributes()
+    attributes["id"] = "changed"
+    del attributes["type"]
+    attributes["newextension"] = "value"
+
+    assert event.get_id() == "original"
+    assert event.get_type() == "test"
+    assert event.get_extension("newextension") is None
+    assert event.get_attributes() == expected
+
+
 def test_attributes_dict_is_not_modified() -> None:
     attributes = {"source": "/", "type": "test"}
 
