@@ -301,4 +301,5 @@ class CloudEvent(BaseCloudEvent):
         return self._data
 
     def get_attributes(self) -> dict[str, Any]:
-        return self._attributes
+        """Return a shallow copy of the event attributes."""
+        return self._attributes.copy()
