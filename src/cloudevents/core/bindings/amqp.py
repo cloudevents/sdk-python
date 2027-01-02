@@ -85,7 +85,7 @@ def _decode_amqp_value(attr_name: str, value: Any) -> Any:
     :return: Decoded value (datetime for 'time' attribute, original type otherwise)
     """
     if attr_name == "time":
-        if isinstance(value, int):
+        if isinstance(value, int) and not isinstance(value, bool):
             # AMQP timestamp: milliseconds since Unix epoch
             return datetime.fromtimestamp(value / 1000.0, tz=timezone.utc)
         if isinstance(value, str):
@@ -131,6 +131,8 @@ def to_binary(event: BaseCloudEvent, event_format: Format) -> AMQPMessage:
     attributes = event.get_attributes()
 
     for attr_name, attr_value in attributes.items():
+        if attr_value is None:
+            continue
         if attr_name == "datacontenttype":
             properties[CONTENT_TYPE_PROPERTY] = str(attr_value)
         else:
