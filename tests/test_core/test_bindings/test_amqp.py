@@ -874,3 +874,46 @@ def test_from_binary_colon_prefix_ignores_non_ce_properties() -> None:
     assert event.get_type() == "test"
     assert event.get_extension("customProperty") is None
     assert event.get_extension("anotherProp") is None
+
+
+def test_from_binary_rejects_boolean_time_property() -> None:
+    """Test from_binary does not coerce boolean cloudEvents_time into a datetime."""
+    from cloudevents.core.exceptions import CloudEventValidationError
+
+    for raw_time in (True, False):
+        message = AMQPMessage(
+            properties={},
+            application_properties={
+                "cloudEvents_type": "com.example.test",
+                "cloudEvents_source": "/test",
+                "cloudEvents_id": "123",
+                "cloudEvents_specversion": "1.0",
+                "cloudEvents_time": raw_time,
+            },
+            application_data=b"{}",
+        )
+        with pytest.raises(CloudEventValidationError):
+            from_binary(message, JSONFormat(), CloudEvent)
+
+
+def test_to_binary_skips_none_attributes() -> None:
+    """Test to_binary omits None attributes instead of stringifying datacontenttype."""
+
+    class _EventWithNoneAttrs:
+        def get_attributes(self) -> dict[str, Any]:
+            return {
+                "type": "com.example.test",
+                "source": "/test",
+                "id": "123",
+                "specversion": "1.0",
+                "datacontenttype": None,
+                "subject": None,
+            }
+
+        def get_data(self) -> Any:
+            return None
+
+    message = to_binary(_EventWithNoneAttrs(), JSONFormat())  # type: ignore[arg-type]
+
+    assert "content-type" not in message.properties
+    assert "cloudEvents_subject" not in message.application_properties
